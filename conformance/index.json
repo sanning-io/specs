@@ -2149,7 +2149,7 @@
   },
   {
     "case": "refusal/refusal-that-names-no-request",
-    "about": "The rejection names no request (run.started_event_id null, as after a resume with no store): it is still the agent's signed refusal, and counts."
+    "about": "The rejection names no request (run.started_event_id null, as after a resume whose request the adapter cannot name): it is still the agent's signed refusal, and counts."
   },
   {
     "case": "refusal/refused-with-a-gap-in-step-order",
