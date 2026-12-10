@@ -51,7 +51,7 @@ Read [`specs/agent-events.md`](specs/agent-events.md) sections 1 to 3 first: wha
 | [`specs/agent-events.md`](specs/agent-events.md) | The `sanning.agent/1` vocabulary: the 19 record types an agent writes, every field, what each commits to by hash, what Sanning receives in each data mode, how hand-offs pair, and how a verifier reads a record. |
 | [`specs/events.md`](specs/events.md) | The `sanning.events/v2` profile: the envelope, the event record and its sections, the closed set of types, chains, the record salt and the interval stamp. |
 | [`schemas/sanning.agent/1/`](schemas/sanning.agent/1/), [`schemas/sanning.agent/1.1/`](schemas/sanning.agent/1.1/) | One JSON Schema (draft 2020-12) per type and version, plus `common.json`. Generated. |
-| [`conformance/`](conformance/) | The suite: 760 cases, their index, and the format of a case. Generated, except its README. |
+| [`conformance/`](conformance/) | The suite: 771 cases, their index, and the format of a case. Generated, except its README. |
 | [`scripts/`](scripts/) | The reference reading of a record (`read.mjs`), the generator of the schemas and cases, the suite check and the mutation run. |
 | [`images/`](images/) | The diagrams, in light and dark. |
 | [`AGENTS.md`](AGENTS.md) | Instructions for a coding agent working in this repository. |
@@ -65,12 +65,12 @@ You need Node.js 22 or later.
 ```sh
 CI=true npm ci     # the one dependency, the JSON Schema validator
 npm test           # the committed files match the generator, and every case reads as expected
-npm run mutate     # 235 alternative readings, each caught by at least one case
+npm run mutate     # 246 alternative readings, each caught by at least one case
 ```
 
 ## Status
 
-`sanning.agent/1` is version 1.1, with 760 cases. Version 1.1 links a tool call start to the approval answer that let it run, and a verifier reads every 1.0 record as before. A change to a schema or to a case's reading is a new version. [`CHANGELOG.md`](CHANGELOG.md) lists the releases.
+`sanning.agent/1` is version 1.1, with 771 cases. Version 1.1 links a tool call start to the approval answer that let it run, and a verifier reads every 1.0 record as before. A change to a schema or to a case's reading is a new version. [`CHANGELOG.md`](CHANGELOG.md) lists the releases.
 
 ## License
 

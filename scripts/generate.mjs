@@ -1737,6 +1737,10 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   add(g, "start-names-its-answer", "A 1.1 tool call start that names the answer that let it run, and the tool, read on its own.", linkStart(), verified());
   add(g, "start-names-its-answer-tool-hidden", "A 1.1 tool call start that names its answer, with the tool name hidden: in clear or hidden, the tool is named.", linkStart({ hide: true }), verified());
   add(g, "start-link-without-tool-name", "A 1.1 tool call start that names its answer and not the tool: a linked start names the tool, in clear or hidden.", linkStart({ change: (r) => delete r.metadata.gen_ai.tool.name }), failed("missing_field", "/metadata/gen_ai/tool/name"));
+  add(g, "start-link-hidden-other-field-no-tool-name", "A 1.1 tool call start that names its answer, hides another field and not the tool name: only a hidden tool name names the tool.", linkStart({ change: (r) => {
+    delete r.metadata.gen_ai.tool.name;
+    r.context.hidden = { "run.name": jcsHash("planner") };
+  } }), failed("missing_field", "/metadata/gen_ai/tool/name"));
   add(g, "start-link-not-an-event-id", "A 1.1 tool call start whose link is not an event_id.", linkStart({ link: "answer-1" }), failed("bad_value", "/metadata/run/approval_event_id"));
   add(g, "start-link-null", "A 1.1 tool call start whose link is null: a start that no answer let run carries no link.", linkStart({ link: null, change: (r) => (r.metadata.run.approval_event_id = null) }), failed("bad_value", "/metadata/run/approval_event_id"));
   add(g, "start-link-under-1.0", "A sanning.agent/1 tool call start that carries the 1.1 link: a 1.0 record reads as it always did, and the field is not in its schema.", linkStart({ version: EVENT_SCHEMA }), failed("unknown_field", "/metadata/run/approval_event_id"));
@@ -1781,6 +1785,12 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   req.metadata.run.run_id = eid("run/link/approval");
   const editedAnswer = linkAnswer({ verdict: "edited", tool: "pay_claim", args: { amount: 4000, claim: "c-1" } });
   add(g, "edited-answer-names-another-tool-than-its-request", "A 1.1 request for refund_claim answered edited to pay_claim: the halves pair, because an approval's halves do not compare the tool name.", editedAnswer, verified(), [wrap(req, { eventId: LINK.REQUEST })]);
+  const reqHash = recordOf("agent.approval.requested", { version: V11 });
+  reqHash.metadata.gen_ai = { tool: { name: "refund_claim" } };
+  reqHash.metadata.approval.arguments_hash = jcsHash(LINK.ARGS);
+  reqHash.metadata.approval.subject_event_id = LINK.PAUSED;
+  reqHash.metadata.run.run_id = eid("run/link/approval");
+  add(g, "edited-answer-carries-another-arguments-hash-than-its-request", "A 1.1 request for these arguments answered edited with other arguments: the halves pair, because an approval's halves do not compare the arguments hash.", linkAnswer({ verdict: "edited", args: { amount: 4000, claim: "c-1" } }), verified(), [wrap(reqHash, { eventId: LINK.REQUEST })]);
 
   // Step 5 in its order: the tool-name rule comes after the capture rule.
   add("precedence", "capture-before-tool-name", "A 1.1 answer that approved, names no tool, and carries a cannot-capture list off the first record: capture_not_at_head is read first.", linkAnswer({ change: (r) => {
@@ -1849,6 +1859,26 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   run("one-start-ended-twice", "One start that names the answer, and two ends of it that ran: two ends of one start are step 7b's ended_more_than_once, on the start, not a second run.", linkEnd(), [], [linkStart(), linkAnswer(), secondEnd]);
   run("ran-twice-after-rejected", "Two starts name one rejection, and both ran.", linkEnd(), ["ran_after_refusal", "ran_more_than_once"], [linkStart(), linkAnswer({ verdict: "rejected" }), ...secondRun()]);
   run("ran-twice-another-tool", "Two starts name one approval of refund_claim, and both ran pay_claim: the findings in their order.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved", "ran_more_than_once"], [linkStart({ tool: "pay_claim" }), linkAnswer(), ...secondRun()]);
+
+  // The comparisons read the start the end names, under this key, and a key compares as a key.
+  const upper = KEY_A.toUpperCase();
+  run("start-under-another-key-same-event-id", "A start under another key has the event_id the end names and names this key's rejection: it is not the end's start (7a), so the end reads start_absent and seq_gap and 7k reads nothing.", linkEnd(), ["start_absent", "seq_gap"], [linkStart({ key: KEY_B }), linkAnswer({ verdict: "rejected" })]);
+  run("ran-after-rejected-answer-key-in-upper-case", "The rejection's envelope key is in upper case: a key compares as a key.", linkEnd(), ["ran_after_refusal"], [linkStart(), linkAnswer({ verdict: "rejected", key: upper })]);
+  run("ran-after-rejected-start-key-in-upper-case", "The start's envelope key is in upper case, read from its end.", linkEnd(), ["ran_after_refusal"], [linkStart({ key: upper }), linkAnswer({ verdict: "rejected" })]);
+  run("ran-twice-second-run-key-in-upper-case", "The second run's envelope keys are in upper case: it is this key's run.", linkEnd(), ["ran_more_than_once"], [linkStart(), linkAnswer(), ...secondRun({ key: upper })]);
+
+  // The tool that ran is the start's, and a name compares where both sides commit one.
+  run("end-names-no-tool", "The end names no tool, and the start ran delete_everything under an approval of refund_claim: the tool that ran is the start's.", linkEnd({ change: (r) => delete r.metadata.gen_ai.tool.name }), ["ran_other_than_approved"], [linkStart({ tool: "delete_everything" }), linkAnswer()]);
+  run("edited-ran-another-tool-same-arguments", "The answer edited the call to issue_credit with these arguments, and refund_claim ran with the same arguments: the names are compared for an edit too.", linkEnd(), ["ran_other_than_approved"], [linkStart(), linkAnswer({ verdict: "edited", tool: "issue_credit" })]);
+  run("answer-names-a-tool-with-no-jcs-bytes", "The answer names a tool whose name holds a lone surrogate, which JCS cannot encode, and refund_claim ran: a name with no JCS bytes commits to nothing, so it is not the name that ran.", linkEnd(), ["ran_other_than_approved"], [linkStart(), linkAnswer({ tool: "refund_\ud800claim" })]);
+
+  // A second end counts only when it verifies and its start grades clean against it (7a).
+  const [badEndStart, badEnd] = secondRun();
+  badEnd.record.metadata.zz_unknown = true;
+  run("second-end-does-not-verify", "A second start names the answer, and its end carries an unknown member: it does not verify, so it counts as no run.", linkEnd(), [], [linkStart(), linkAnswer(), badEndStart, badEnd]);
+  const [otherCallStart, otherCallEnd] = secondRun();
+  otherCallEnd.record.metadata.gen_ai.tool.call.id = "call_0002";
+  run("second-end-names-another-call-than-its-start", "A second start names the answer, and its end carries another call id than the start: the end's start does not grade clean (7a), so it counts as no run.", linkEnd(), [], [linkStart(), linkAnswer(), otherCallStart, otherCallEnd]);
 }
 
 // Readings shaped on real framework runs, read by step 7k.

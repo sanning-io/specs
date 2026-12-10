@@ -2724,6 +2724,10 @@
     "about": "A 1.1 tool call start that names its answer and not the tool: a linked start names the tool, in clear or hidden."
   },
   {
+    "case": "approval-link/start-link-hidden-other-field-no-tool-name",
+    "about": "A 1.1 tool call start that names its answer, hides another field and not the tool name: only a hidden tool name names the tool."
+  },
+  {
     "case": "approval-link/start-link-not-an-event-id",
     "about": "A 1.1 tool call start whose link is not an event_id."
   },
@@ -2810,6 +2814,10 @@
   {
     "case": "approval-link/edited-answer-names-another-tool-than-its-request",
     "about": "A 1.1 request for refund_claim answered edited to pay_claim: the halves pair, because an approval's halves do not compare the tool name."
+  },
+  {
+    "case": "approval-link/edited-answer-carries-another-arguments-hash-than-its-request",
+    "about": "A 1.1 request for these arguments answered edited with other arguments: the halves pair, because an approval's halves do not compare the arguments hash."
   },
   {
     "case": "precedence/capture-before-tool-name",
@@ -2966,6 +2974,42 @@
   {
     "case": "approval-link/ran-twice-another-tool",
     "about": "Two starts name one approval of refund_claim, and both ran pay_claim: the findings in their order."
+  },
+  {
+    "case": "approval-link/start-under-another-key-same-event-id",
+    "about": "A start under another key has the event_id the end names and names this key's rejection: it is not the end's start (7a), so the end reads start_absent and seq_gap and 7k reads nothing."
+  },
+  {
+    "case": "approval-link/ran-after-rejected-answer-key-in-upper-case",
+    "about": "The rejection's envelope key is in upper case: a key compares as a key."
+  },
+  {
+    "case": "approval-link/ran-after-rejected-start-key-in-upper-case",
+    "about": "The start's envelope key is in upper case, read from its end."
+  },
+  {
+    "case": "approval-link/ran-twice-second-run-key-in-upper-case",
+    "about": "The second run's envelope keys are in upper case: it is this key's run."
+  },
+  {
+    "case": "approval-link/end-names-no-tool",
+    "about": "The end names no tool, and the start ran delete_everything under an approval of refund_claim: the tool that ran is the start's."
+  },
+  {
+    "case": "approval-link/edited-ran-another-tool-same-arguments",
+    "about": "The answer edited the call to issue_credit with these arguments, and refund_claim ran with the same arguments: the names are compared for an edit too."
+  },
+  {
+    "case": "approval-link/answer-names-a-tool-with-no-jcs-bytes",
+    "about": "The answer names a tool whose name holds a lone surrogate, which JCS cannot encode, and refund_claim ran: a name with no JCS bytes commits to nothing, so it is not the name that ran."
+  },
+  {
+    "case": "approval-link/second-end-does-not-verify",
+    "about": "A second start names the answer, and its end carries an unknown member: it does not verify, so it counts as no run."
+  },
+  {
+    "case": "approval-link/second-end-names-another-call-than-its-start",
+    "about": "A second start names the answer, and its end carries another call id than the start: the end's start does not grade clean (7a), so it counts as no run."
   },
   {
     "case": "approval-link/rt-tool-renamed-same-arguments",

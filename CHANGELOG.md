@@ -11,7 +11,7 @@ A minor version: it adds, and a 1.0 record reads as before.
 - A linked start names the tool, in clear or hidden. A missing name reads `missing_field` at step 5.
 - The two halves of an approval do not compare `gen_ai.tool.name`.
 - An answer written in a later invocation can omit `approval.policy_hash`.
-- One schema directory per version: [`schemas/sanning.agent/1/`](schemas/sanning.agent/1/), unchanged, and [`schemas/sanning.agent/1.1/`](schemas/sanning.agent/1.1/). 760 cases. `event-schema/unknown-minor` and `event-schema/unknown-minor-new-type` now name `sanning.agent/1.2`, because 1.1 is known.
+- One schema directory per version: [`schemas/sanning.agent/1/`](schemas/sanning.agent/1/), unchanged, and [`schemas/sanning.agent/1.1/`](schemas/sanning.agent/1.1/). 771 cases. `event-schema/unknown-minor` and `event-schema/unknown-minor-new-type` now name `sanning.agent/1.2`, because 1.1 is known.
 
 ## 1.0 (ratified 2026-10-30, published 2026-11-07)
 
