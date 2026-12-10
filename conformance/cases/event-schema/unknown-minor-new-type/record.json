@@ -44,7 +44,7 @@
       }
     },
     "extras": {
-      "event_schema": "sanning.agent/1.1"
+      "event_schema": "sanning.agent/1.2"
     }
   }
 }

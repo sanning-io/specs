@@ -1,0 +1,8 @@
+{
+  "valid": true,
+  "verdict": "verified",
+  "findings": [
+    "ran_other_than_approved",
+    "ran_more_than_once"
+  ]
+}

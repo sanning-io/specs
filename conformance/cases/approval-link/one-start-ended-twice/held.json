@@ -1,0 +1,161 @@
+[
+  {
+    "event_id": "c7ce9621-9339-4f97-a7c4-6ca8992f0215",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.tool_call.started",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "e9fad0ea4213810d1754fed2438eedec7c5cef6f589311ae49657620f1a5baf5"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "3ccb3619d4b33d41aca5837fabf9826e"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "763cbf65-cae4-4615-82b9-9d3e48498cc8",
+          "parent_run_id": "de0630dd-5fa5-40de-af8d-d84cbbdc7440",
+          "root_run_id": "de0630dd-5fa5-40de-af8d-d84cbbdc7440",
+          "seq": 6,
+          "prev_event_id": "5ae0dd0a-e635-4f89-b36f-89e5067e96ee",
+          "approval_event_id": "5ae0dd0a-e635-4f89-b36f-89e5067e96ee"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "gen_ai": {
+          "operation": {
+            "name": "execute_tool"
+          },
+          "tool": {
+            "call": {
+              "id": "call_0001"
+            },
+            "name": "refund_claim"
+          }
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  },
+  {
+    "event_id": "5ae0dd0a-e635-4f89-b36f-89e5067e96ee",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.approval.resolved",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "d69a5ba2efc8a7fa11d792092cc9d2b0fd22abecb281e4bd0c98c314e2756987"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "83f3daee5863c34312b10259a36fd99f"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "4ca4b5e6-a597-4837-a620-4195be2c50e7",
+          "parent_run_id": "de0630dd-5fa5-40de-af8d-d84cbbdc7440",
+          "root_run_id": "de0630dd-5fa5-40de-af8d-d84cbbdc7440",
+          "seq": 5,
+          "prev_event_id": "7e1f27f2-efbb-4594-9d6d-3b7c032f5306",
+          "started_event_id": "50d566ab-b8ae-4917-87cc-1cecc86d9617"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "approval": {
+          "actor": "human",
+          "subject_event_id": "7a2bf433-1672-4c73-88f4-17c77579a80f",
+          "verdict": "approved",
+          "arguments_hash": "e9fad0ea4213810d1754fed2438eedec7c5cef6f589311ae49657620f1a5baf5"
+        },
+        "gen_ai": {
+          "tool": {
+            "name": "refund_claim"
+          }
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  },
+  {
+    "event_id": "db75d881-9d59-410c-8556-67ce39ec4cf8",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.tool_call.ended",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "7492488cc82cc00c590e3345ba2a9d9bff453b3e21046f4c859fcb153ae33bb4"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "d42f771fbf3eabf34700611df244d999"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "763cbf65-cae4-4615-82b9-9d3e48498cc8",
+          "parent_run_id": "de0630dd-5fa5-40de-af8d-d84cbbdc7440",
+          "root_run_id": "de0630dd-5fa5-40de-af8d-d84cbbdc7440",
+          "seq": 8,
+          "prev_event_id": "c7ce9621-9339-4f97-a7c4-6ca8992f0215",
+          "started_event_id": "c7ce9621-9339-4f97-a7c4-6ca8992f0215"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "gen_ai": {
+          "operation": {
+            "name": "execute_tool"
+          },
+          "tool": {
+            "call": {
+              "id": "call_0001"
+            },
+            "name": "refund_claim"
+          }
+        },
+        "outcome": {
+          "status": "completed"
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  }
+]

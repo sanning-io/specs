@@ -58,6 +58,10 @@ const PAIR_FIELDS = [
 const REFUSALS = new Set(["rejected", "responded"]);
 // Step 7h: the end statuses that say the tool ran.
 const RAN = new Set(["completed", "failed"]);
+// Step 7k: the verdicts that let an action run, as the request asked or as the edit says.
+const ALLOWS = new Set(["approved", "edited"]);
+// The versions from which an approval that allows an action names its tool (step 5).
+const NAMES_THE_TOOL = new Set(["sanning.agent/1.1"]);
 // The two reasons that read incomplete: a check that could not be completed. Every other reason reads
 // failed, with the reason kind nonconforming.
 const INCOMPLETE = new Set(["event_schema_unknown", "listed_record_absent"]);
@@ -65,24 +69,34 @@ const INCOMPLETE = new Set(["event_schema_unknown", "listed_record_absent"]);
 // reported, then the smallest JSON Pointer.
 const SCHEMA_REASONS = ["unknown_field", "missing_field", "bad_value"];
 
-/** Load every schema under `dir` (schemas/sanning.agent/1) and return a reader. */
-export function createReader(dir) {
+/**
+ * Load the schemas of every version under `root` (schemas/sanning.agent: one directory per version,
+ * "1" and "1.1") and return a reader.
+ */
+export function createReader(root) {
   const ajv = new Ajv2020({ allErrors: true, strict: true });
-  const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
-  const schemas = {};
-  for (const f of files) {
-    const s = JSON.parse(readFileSync(join(dir, f), "utf8"));
-    ajv.addSchema(s);
-    if (f !== "common.json") schemas[s.title] = s;
+  // The versions this reader knows: for each, its schemas by type and their validators.
+  const versions = {};
+  for (const v of readdirSync(root)) versions[`sanning.agent/${v}`] = load(join(root, v));
+  function load(dir) {
+    const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+    const schemas = {};
+    for (const f of files) {
+      const s = JSON.parse(readFileSync(join(dir, f), "utf8"));
+      ajv.addSchema(s);
+      if (f !== "common.json") schemas[s.title] = s;
+    }
+    const validators = Object.fromEntries(
+      Object.entries(schemas).map(([type, s]) => [type, ajv.getSchema(s.$id)]),
+    );
+    return { schemas, validators };
   }
-  const validators = Object.fromEntries(
-    Object.entries(schemas).map(([type, s]) => [type, ajv.getSchema(s.$id)]),
-  );
   // The versions this reader knows, and the types each one defines.
-  const known = { "sanning.agent/1": new Set(Object.keys(schemas)) };
+  const known = Object.fromEntries(Object.entries(versions).map(([v, x]) => [v, new Set(Object.keys(x.schemas))]));
+  const schemas = versions["sanning.agent/1"].schemas;
 
-  function revealableOf(type) {
-    return schemas[type].properties.context.properties.revealed?.items.enum ?? [];
+  function revealableOf(version, type) {
+    return versions[version].schemas[type].properties.context.properties.revealed?.items.enum ?? [];
   }
 
   /** Steps 1 to 6: one record on its own. */
@@ -117,7 +131,7 @@ export function createReader(dir) {
     // Step 3: the type, in the closed set of that version.
     if (!known[version].has(type)) return failed("event_type_not_in_set", "/event_type");
     // Step 4: the schema.
-    const validate = validators[type];
+    const validate = versions[version].validators[type];
     if (!validate(record)) {
       const e = pickError(record, validate.errors);
       return failed(e.reason, e.at);
@@ -132,7 +146,7 @@ export function createReader(dir) {
     for (const path of [...revealed].sort()) {
       if (!present(meta, path)) return failed("revealed_field_absent", pointer(path));
     }
-    for (const path of [...revealableOf(type)].sort()) {
+    for (const path of [...revealableOf(version, type)].sort()) {
       if (present(meta, path) && !revealed.has(path)) return failed("revealed_field_unlisted", pointer(path));
     }
     if (meta.capture !== undefined && meta.run.seq !== 0) return failed("capture_not_at_head", "/metadata/capture");
@@ -167,6 +181,13 @@ export function createReader(dir) {
       if (unhashed !== (meta.artifact?.reason !== undefined)) {
         return failed("artifact_reason_mismatch", "/metadata/artifact/reason");
       }
+    }
+    // 1.1: an answer that allows an action, and a tool start that names its answer, name the tool, in
+    // clear or hidden.
+    const allows = type === "agent.approval.resolved" && NAMES_THE_TOOL.has(version) && ALLOWS.has(meta.approval.verdict);
+    const linked = type === "agent.tool_call.started" && meta.run.approval_event_id !== undefined;
+    if ((allows || linked) && !present(meta, "gen_ai.tool.name") && ctx.hidden?.["gen_ai.tool.name"] === undefined) {
+      return failed("missing_field", "/metadata/gen_ai/tool/name");
     }
     // Step 6: verified, with the findings a reader shows.
     const findings = [];
@@ -305,7 +326,66 @@ export function createReader(dir) {
     if (type === "agent.run_opened" && !mine.some((h) => h.record.event_type === "agent.run_closed")) {
       findings.push("closing_not_held");
     }
+    // Step 7k: a tool call that ran under the answer its start names. Only an end that says the tool
+    // ran is read, and only through a start of it (7a) that names an answer this key signed and the
+    // verifier holds.
+    if (type === "agent.tool_call.ended" && run.started_event_id !== null && RAN.has(record.metadata.outcome.status)) {
+      let refused = false;
+      let other = false;
+      let again = false;
+      for (const start of startsOf(subject, peers)) {
+        const link = start.record.metadata.run.approval_event_id;
+        if (link === undefined) continue;
+        for (const answer of answersTo(link, key, peers)) {
+          const verdict = answer.record.metadata.approval.verdict;
+          if (REFUSALS.has(verdict)) refused = true;
+          if (ALLOWS.has(verdict)) {
+            // The tool the answer allowed and the tool that ran, where both commit a value: a hidden
+            // name commits its hash, as in 7a.
+            const allowed = committed(answer.record, "gen_ai.tool.name");
+            const ran = committed(start.record, "gen_ai.tool.name");
+            if (allowed !== undefined && ran !== undefined && allowed !== ran) other = true;
+            // The arguments: the start's content is the arguments as executed (section 5.4).
+            const hash = answer.record.metadata.approval.arguments_hash;
+            if (hash !== undefined && hash !== start.record.event.content_hash) other = true;
+          }
+          // Another end that ran, of another start that names the same answer, retries included.
+          const twice = peers.some(
+            (e) =>
+              e.record.event_type === "agent.tool_call.ended" &&
+              keyOf(e.public_key) === key &&
+              RAN.has(e.record.metadata.outcome.status) &&
+              e.record.metadata.run.started_event_id !== null &&
+              e.record.metadata.run.started_event_id !== start.event_id &&
+              startsOf(e, peers).some((s) => s.record.metadata.run.approval_event_id === answer.event_id),
+          );
+          if (twice) again = true;
+        }
+      }
+      // One finding per name on one end: where 7h already made ran_after_refusal, 7k does not repeat it.
+      if (refused && !findings.includes("ran_after_refusal")) findings.push("ran_after_refusal");
+      if (other) findings.push("ran_other_than_approved");
+      if (again) findings.push("ran_more_than_once");
+    }
     return reading(reasons, findings);
+  }
+
+  /** Step 7k: the held tool call starts of `end`: under its key, named by it, and graded clean (7a). */
+  function startsOf(end, pool) {
+    return pool.filter(
+      (h) =>
+        h.record.event_type === "agent.tool_call.started" &&
+        keyOf(h.public_key) === keyOf(end.public_key) &&
+        h.event_id === end.record.metadata.run.started_event_id &&
+        gradePair(end.record, h.record, "agent.tool_call.started") === undefined,
+    );
+  }
+
+  /** Step 7k: the held answers a start's link names: agent.approval.resolved, under the start's key. */
+  function answersTo(link, key, pool) {
+    return pool.filter(
+      (h) => h.record.event_type === "agent.approval.resolved" && keyOf(h.public_key) === key && h.event_id === link,
+    );
   }
 
   /** Step 7b: the held records that end `start`: under its key, they name it and grade clean (7a). */
@@ -352,6 +432,9 @@ function gradePair(end, start, opener) {
     return grade("pair_call_mismatch", at);
   }
   for (const [i, path] of PAIR_FIELDS.entries()) {
+    // The tool name is a field of a tool call's halves. An approval's answer names the tool it allows,
+    // which after an edit is not the request's: it is not compared (section 9.1).
+    if (path === "gen_ai.tool.name" && end.event_type !== "agent.tool_call.ended") continue;
     const x = committed(end, path);
     const y = committed(start, path);
     if (x !== undefined && y !== undefined && x !== y) return grade("pair_field_mismatch", pointer(path), i);

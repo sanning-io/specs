@@ -4,10 +4,21 @@
 // compile, and scripts/check.mjs fails when a field named here is missing from the spec.
 
 export const EVENT_SCHEMA = "sanning.agent/1";
+// Version 1.1 adds the approval link (agent-events.md sections 5.4, 5.6 and 10, step 7k). A verifier
+// reads both versions, each against its own schemas: a 1.0 record that carries a field 1.1 adds reads
+// unknown_field, as it always did.
+export const EVENT_SCHEMA_1_1 = "sanning.agent/1.1";
+export const VERSIONS = [EVENT_SCHEMA, EVENT_SCHEMA_1_1];
+/** The directory of a version's schemas under schemas/sanning.agent/: "1" or "1.1". */
+export function versionDir(version) {
+  return version.slice("sanning.agent/".length);
+}
 // sanning.agent/<major> or sanning.agent/<major>.<minor>, each a decimal with no leading zero and
 // at least 1. Minor 0 is written as the bare major, so sanning.agent/1.0 is not a spelling.
 export const EVENT_SCHEMA_RE = /^sanning\.agent\/[1-9][0-9]{0,8}(\.[1-9][0-9]{0,8})?$/;
-export const SCHEMA_BASE = "https://sanning.io/specs/schemas/sanning.agent/1/";
+export function schemaBase(version = EVENT_SCHEMA) {
+  return `https://sanning.io/specs/schemas/${version}/`;
+}
 export const OTEL_SCHEMA_URL = "https://opentelemetry.io/schemas/1.41.0";
 export const MAX_SAFE = 9007199254740991;
 export const MAX_RECORD_IDS = 65536;
@@ -349,7 +360,7 @@ const NAMED = new Set([
   ...KINDS.retrieval,
 ]);
 
-function runTree(type) {
+function runTree(type, version) {
   const kind = kindOf(type);
   const c = {
     run_id: leaf(C("id"), REQ),
@@ -372,11 +383,13 @@ function runTree(type) {
     c.runner_event_id = leaf(C("event_id"));
     c.handoff_event_id = leaf(C("event_id"));
   }
+  // 1.1: the answer that let this tool call run (agent-events.md section 5.6).
+  if (version === EVENT_SCHEMA_1_1 && type === "agent.tool_call.started") c.approval_event_id = leaf(C("event_id"));
   // agent.run_opened states both by const, so the rule would only repeat the error there.
   return obj(c, { req: true, extra: type === "agent.run_opened" ? undefined : HEAD_RULE });
 }
 
-function genAiTree(type) {
+function genAiTree(type, version) {
   const kind = kindOf(type);
   const c = {};
   if (kind === "run") c.operation = obj({ name: leaf({ const: "invoke_agent" }, REQ) }, REQ);
@@ -421,6 +434,9 @@ function genAiTree(type) {
     else call.result = leaf(C("any"), { reveal: true });
     c.tool = obj({ name: leaf(C("text"), { hide: true }), call: obj(call, REQ) }, REQ);
   }
+  // 1.1: the tool an approval is about, by name. Required on an answer that allows an action, in
+  // clear or hidden, which step 5 reads (agent-events.md section 10).
+  if (version === EVENT_SCHEMA_1_1 && kind === "approval") c.tool = obj({ name: leaf(C("text"), { hide: true }) });
   if (type === "agent.retrieval.started") {
     c.retrieval = obj({ query: obj({ text: leaf(C("string"), { reveal: true }) }) });
   }
@@ -431,9 +447,9 @@ function genAiTree(type) {
   return obj(c, { req: required });
 }
 
-function metadataTree(type) {
+function metadataTree(type, version = EVENT_SCHEMA) {
   const kind = kindOf(type);
-  const m = { run: runTree(type), otel: leaf(C("otel"), REQ), gen_ai: genAiTree(type) };
+  const m = { run: runTree(type, version), otel: leaf(C("otel"), REQ), gen_ai: genAiTree(type, version) };
 
   if (ENDED.has(type)) {
     m.outcome = obj({ status: leaf(C("outcome_status"), REQ) }, REQ);
@@ -479,6 +495,8 @@ function metadataTree(type) {
       policy_hash: leaf(C("sha256")),
       subject_event_id: leaf(C("event_id"), REQ),
     };
+    // 1.1: SHA-256 of the JCS bytes of the arguments the approval is about.
+    if (version === EVENT_SCHEMA_1_1) a.arguments_hash = leaf(C("sha256"));
     if (type === "agent.approval.requested") {
       a.action = leaf(C("any"), { reveal: true });
     } else {
@@ -545,21 +563,21 @@ export function leaves(tree, prefix = []) {
   return out;
 }
 
-export function metadataFor(type) {
-  return metadataTree(type);
+export function metadataFor(type, version = EVENT_SCHEMA) {
+  return metadataTree(type, version);
 }
-export function hidableOf(type) {
-  return leaves(metadataTree(type)).filter(([, n]) => n.hide).map(([p]) => p);
+export function hidableOf(type, version = EVENT_SCHEMA) {
+  return leaves(metadataTree(type, version)).filter(([, n]) => n.hide).map(([p]) => p);
 }
-export function revealableOf(type) {
-  return leaves(metadataTree(type)).filter(([, n]) => n.reveal).map(([p]) => p);
+export function revealableOf(type, version = EVENT_SCHEMA) {
+  return leaves(metadataTree(type, version)).filter(([, n]) => n.reveal).map(([p]) => p);
 }
 
 // The types whose content is a JSON object, which an adapter can scrub of credentials (9.3). A
 // hand-off commits to the message as sent, and a file to its own bytes: neither is rewritten.
 export const SCRUBBABLE = new Set(AGENT_TYPES.filter((t) => kindOf(t) !== "handoff" && t !== "agent.file"));
 
-function contextTree(type) {
+function contextTree(type, version = EVENT_SCHEMA) {
   const c = {
     data_mode: leaf(C("data_mode"), REQ),
     salt: leaf(C("salt"), REQ),
@@ -567,8 +585,8 @@ function contextTree(type) {
     chain_key: leaf(C("id")),
   };
   if (SCRUBBABLE.has(type)) c.content_scrubbed = leaf({ const: true });
-  const revealable = revealableOf(type);
-  const hidable = hidableOf(type);
+  const revealable = revealableOf(type, version);
+  const hidable = hidableOf(type, version);
   if (revealable.length > 0) {
     c.revealed = leaf({
       type: "array",
@@ -594,8 +612,8 @@ function contextTree(type) {
   return obj(c, REQ);
 }
 
-export function contextFor(type) {
-  return contextTree(type);
+export function contextFor(type, version = EVENT_SCHEMA) {
+  return contextTree(type, version);
 }
 
 // --- compile -----------------------------------------------------------------------------------
@@ -616,16 +634,16 @@ function compile(node) {
   return s;
 }
 
-export function typeSchema(type) {
+export function typeSchema(type, version = EVENT_SCHEMA) {
   const event =
     kindOf(type) === "handoff"
       ? C(type === "agent.handoff.sent" ? "handoff_event_sent" : "handoff_event_received")
       : C("content_event");
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: `${SCHEMA_BASE}${type}.json`,
+    $id: `${schemaBase(version)}${type}.json`,
     title: type,
-    description: `The event record of one ${type} record under sanning.agent/1. Normative text: agent-events.md.`,
+    description: `The event record of one ${type} record under ${version}. Normative text: agent-events.md.`,
     type: "object",
     additionalProperties: false,
     required: [
@@ -646,21 +664,22 @@ export function typeSchema(type) {
       subject: C("subject"),
       previous_hash: C("previous_hash"),
       event,
-      context: compile(contextTree(type)),
-      metadata: compile(metadataTree(type)),
+      context: compile(contextTree(type, version)),
+      metadata: compile(metadataTree(type, version)),
       extras: C("extras"),
     },
     ...CHAIN_RULE,
   };
 }
 
-export function commonSchema() {
+export function commonSchema(version = EVENT_SCHEMA) {
+  const defs = { ...COMMON_DEFS, extras: { ...COMMON_DEFS.extras, properties: { event_schema: { const: version } } } };
   return {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: `${SCHEMA_BASE}common.json`,
-    title: "sanning.agent/1 shared definitions",
-    description: "Definitions every sanning.agent/1 type schema refers to. Normative text: agent-events.md.",
-    $defs: COMMON_DEFS,
+    $id: `${schemaBase(version)}common.json`,
+    title: `${version} shared definitions`,
+    description: `Definitions every ${version} type schema refers to. Normative text: agent-events.md.`,
+    $defs: defs,
   };
 }
 
@@ -689,6 +708,7 @@ export const PRIVATE_PATHS = new Set([
   "metadata.run.observed_started_at",
   "metadata.run.runner_event_id",
   "metadata.run.handoff_event_id",
+  "metadata.run.approval_event_id",
   "metadata.otel",
   "metadata.gen_ai.conversation.id",
   "metadata.gen_ai.tool.call.id",
@@ -725,6 +745,7 @@ export const FULL_ONLY_PATHS = new Set([
   "metadata.artifact.path",
   "metadata.artifact.source",
   "metadata.artifact.destination",
+  "metadata.approval.arguments_hash",
 ]);
 
 // The fields check.mjs refuses in the private and standard rows whatever their schema: the content,
@@ -739,6 +760,7 @@ export const CONTENT_DERIVED = new Set([
   "context.in_reply_to",
   "context.hidden",
   "metadata.artifact.byte_length",
+  "metadata.approval.arguments_hash",
 ]);
 
 /** The least mode in which Sanning receives a leaf at `path` (a dotted path into the record). */

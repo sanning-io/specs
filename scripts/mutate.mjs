@@ -46,12 +46,12 @@ const ARTIFACT = `    if (type === "agent.file") {
     }
 `;
 const STEP6 = "    // Step 6: verified, with the findings a reader shows.\n";
-const UNLISTED = "    for (const path of [...revealableOf(type)].sort()) {\n";
+const UNLISTED = "    for (const path of [...revealableOf(version, type)].sort()) {\n";
 const PEERS = 'const peers = distinct(held).filter((h) => !sameRecord(h, subject) && readRecord(h.record).verdict === "verified");';
 const SEVEN_G = "    if (mine.some((h) => !sameRecord(h, subject) && h.record.metadata.run.seq === run.seq)) {";
 const M = {
   // --- the version, the type and the schema (steps 1 to 4) ---
-  "1.0 is an alias of 1": [["(\\.[1-9][0-9]{0,8})?$/;", "(\\.[0-9]{1,9})?$/;"], ['const known = { "sanning.agent/1": new Set(Object.keys(schemas)) };', 'const known = { "sanning.agent/1": new Set(Object.keys(schemas)) }; known["sanning.agent/1.0"] = known["sanning.agent/1"];']],
+  "1.0 is an alias of 1": [["(\\.[1-9][0-9]{0,8})?$/;", "(\\.[0-9]{1,9})?$/;"], ['  const schemas = versions["sanning.agent/1"].schemas;', '  const schemas = versions["sanning.agent/1"].schemas; known["sanning.agent/1.0"] = known["sanning.agent/1"]; versions["sanning.agent/1.0"] = versions["sanning.agent/1"];']],
   "closed set (type) before the version": [["    // Step 2: the version, before the type", "    if (!known[\"sanning.agent/1\"].has(type)) return failed(\"event_type_not_in_set\", \"/event_type\");\n    // Step 2: the version, before the type"]],
   "step 2 before step 1": [["    // Step 1: the namespace.", "    if (typeof type === 'string' && !type.startsWith('agent.') && hasSchema) return failed('event_schema_misplaced', '/extras/event_schema');\n    // Step 1: the namespace."]],
   "version: $ also before a final newline, as Python's re.search": [["(\\.[1-9][0-9]{0,8})?$/;", "(\\.[1-9][0-9]{0,8})?\\n?$/;"]],
@@ -213,6 +213,48 @@ const M = {
   "7j: a closing record under any key counts": [['if (type === "agent.run_opened" && !mine.some((h) => h.record.event_type === "agent.run_closed")) {', 'if (type === "agent.run_opened" && !peers.some((h) => h.record.event_type === "agent.run_closed" && h.record.metadata.run.root_run_id === run.root_run_id)) {']],
   "7j: a closing record of any invocation counts": [['if (type === "agent.run_opened" && !mine.some((h) => h.record.event_type === "agent.run_closed")) {', 'if (type === "agent.run_opened" && !peers.some((h) => h.record.event_type === "agent.run_closed" && keyOf(h.public_key) === key)) {']],
   "7j: a closing record that does not verify counts": [['if (type === "agent.run_opened" && !mine.some((h) => h.record.event_type === "agent.run_closed")) {', 'if (type === "agent.run_opened" && !distinct(held).some((h) => h.record?.event_type === "agent.run_closed" && keyOf(h.public_key) === key && h.record?.metadata?.run?.root_run_id === run.root_run_id)) {']],
+  // --- 1.1: the tool-name rule, the versions, and step 7k ---
+  "7k removed": [["    if (type === \"agent.tool_call.ended\" && run.started_event_id !== null && RAN.has(record.metadata.outcome.status)) {", "    if (false) {"]],
+  "7k: interrupted is a run": [["    if (type === \"agent.tool_call.ended\" && run.started_event_id !== null && RAN.has(record.metadata.outcome.status)) {", "    if (type === \"agent.tool_call.ended\" && run.started_event_id !== null && (RAN.has(record.metadata.outcome.status) || record.metadata.outcome.status === \"interrupted\")) {"]],
+  "7k: skipped is a run": [["    if (type === \"agent.tool_call.ended\" && run.started_event_id !== null && RAN.has(record.metadata.outcome.status)) {", "    if (type === \"agent.tool_call.ended\" && run.started_event_id !== null && (RAN.has(record.metadata.outcome.status) || record.metadata.outcome.status === \"skipped\")) {"]],
+  "7k: only completed is a run": [["    if (type === \"agent.tool_call.ended\" && run.started_event_id !== null && RAN.has(record.metadata.outcome.status)) {", "    if (type === \"agent.tool_call.ended\" && run.started_event_id !== null && record.metadata.outcome.status === \"completed\") {"]],
+  "7k: an answer under any key": [["(h) => h.record.event_type === \"agent.approval.resolved\" && keyOf(h.public_key) === key && h.event_id === link", "(h) => h.record.event_type === \"agent.approval.resolved\" && h.event_id === link"]],
+  "7k: an answer that does not verify counts": [["for (const answer of answersTo(link, key, peers))", "for (const answer of answersTo(link, key, distinct(held).filter((h) => h.record?.metadata?.approval !== undefined)))"]],
+  "7k: the link names any record": [["(h) => h.record.event_type === \"agent.approval.resolved\" && keyOf(h.public_key) === key && h.event_id === link", "(h) => keyOf(h.public_key) === key && h.event_id === link"]],
+  "7k: a link to an answer not held reads ran_other_than_approved": [["        if (link === undefined) continue;\n", "        if (link === undefined) continue;\n        if (answersTo(link, key, peers).length === 0) other = true;\n"]],
+  "7k: answers found by their subject, not by the start's link": [["        if (link === undefined) continue;\n        for (const answer of answersTo(link, key, peers)) {", "        for (const answer of peers.filter((h) => h.record.event_type === \"agent.approval.resolved\" && keyOf(h.public_key) === key && h.record.metadata.approval.subject_event_id === start.event_id)) {"]],
+  "7k: any candidate start, graded clean or not": [["        h.event_id === end.record.metadata.run.started_event_id &&\n        gradePair(end.record, h.record, \"agent.tool_call.started\") === undefined,", "        h.event_id === end.record.metadata.run.started_event_id,"]],
+  "7k: edited is a refusal": [["          if (REFUSALS.has(verdict)) refused = true;", "          if (REFUSALS.has(verdict) || verdict === \"edited\") refused = true;"]],
+  "7k: responded is not a refusal": [["          if (REFUSALS.has(verdict)) refused = true;", "          if (verdict === \"rejected\") refused = true;"]],
+  "7k: an edited answer is not compared": [["const ALLOWS = new Set([\"approved\", \"edited\"]);", "const ALLOWS = new Set([\"approved\"]); const ALLOWS_7K = 0;"]],
+  "7k: a refusal's tool name is compared too": [["          if (ALLOWS.has(verdict)) {", "          {"]],
+  "7k: tool names not compared": [["            if (allowed !== undefined && ran !== undefined && allowed !== ran) other = true;\n", ""]],
+  "7k: tool names compared where only one side commits one": [["allowed !== undefined && ran !== undefined && allowed !== ran", "allowed !== ran"]],
+  "7k: a hidden tool name is not compared": [["            const allowed = committed(answer.record, \"gen_ai.tool.name\");\n            const ran = committed(start.record, \"gen_ai.tool.name\");", "            const allowed = present(answer.record.metadata, \"gen_ai.tool.name\") ? committed(answer.record, \"gen_ai.tool.name\") : undefined;\n            const ran = present(start.record.metadata, \"gen_ai.tool.name\") ? committed(start.record, \"gen_ai.tool.name\") : undefined;"]],
+  "7k: a hidden tool name never equals a clear one": [["            const allowed = committed(answer.record, \"gen_ai.tool.name\");", "            const allowed = present(answer.record.metadata, \"gen_ai.tool.name\") ? committed(answer.record, \"gen_ai.tool.name\") : answer.record.context.hidden?.[\"gen_ai.tool.name\"] && \"hidden\";"]],
+  "7k: arguments not compared": [["            if (hash !== undefined && hash !== start.record.event.content_hash) other = true;\n", ""]],
+  "7k: an answer with no arguments hash differs": [["if (hash !== undefined && hash !== start.record.event.content_hash)", "if (hash !== start.record.event.content_hash)"]],
+  "7k: arguments compared with the end's content hash": [["if (hash !== undefined && hash !== start.record.event.content_hash)", "if (hash !== undefined && hash !== record.event.content_hash)"]],
+  "7k: ran_after_refusal made again after 7h": [["if (refused && !findings.includes(\"ran_after_refusal\")) findings.push(\"ran_after_refusal\");", "if (refused) findings.push(\"ran_after_refusal\");"]],
+  "7k before 7i": [["if (refused && !findings.includes(\"ran_after_refusal\")) findings.push(\"ran_after_refusal\");", "if (refused && !findings.includes(\"ran_after_refusal\")) findings.splice(findings.includes(\"seq_gap\") ? findings.indexOf(\"seq_gap\") : findings.length, 0, \"ran_after_refusal\");"]],
+  "7k: ran_more_than_once before ran_other_than_approved": [["      if (other) findings.push(\"ran_other_than_approved\");\n      if (again) findings.push(\"ran_more_than_once\");", "      if (again) findings.push(\"ran_more_than_once\");\n      if (other) findings.push(\"ran_other_than_approved\");"]],
+  "7k: two ends of one start are two runs": [["              e.record.metadata.run.started_event_id !== start.event_id &&\n", ""]],
+  "7k: another run under any key": [["              e.record.event_type === \"agent.tool_call.ended\" &&\n              keyOf(e.public_key) === key &&\n", "              e.record.event_type === \"agent.tool_call.ended\" &&\n"]],
+  "7k: another end counts whatever its status": [["              RAN.has(e.record.metadata.outcome.status) &&\n", ""]],
+  "7k: another end counts only when completed": [["              RAN.has(e.record.metadata.outcome.status) &&\n", "              e.record.metadata.outcome.status === \"completed\" &&\n"]],
+  "7k: another run counts only in this invocation": [["              RAN.has(e.record.metadata.outcome.status) &&\n", "              RAN.has(e.record.metadata.outcome.status) &&\n              e.record.metadata.run.root_run_id === run.root_run_id &&\n"]],
+  "7k: another end counts with its start not held": [["startsOf(e, peers).some((s) => s.record.metadata.run.approval_event_id === answer.event_id)", "true"]],
+  "7k: two runs under answers to one request are one answer's": [["startsOf(e, peers).some((s) => s.record.metadata.run.approval_event_id === answer.event_id)", "startsOf(e, peers).some((s) => answersTo(s.record.metadata.run.approval_event_id, key, peers).some((x) => x.record.metadata.run.started_event_id === answer.record.metadata.run.started_event_id))"]],
+  "step 5: the tool-name rule removed": [["    if ((allows || linked) && !present(meta, \"gen_ai.tool.name\")", "    if (false && !present(meta, \"gen_ai.tool.name\")"]],
+  "step 5: a hidden tool name does not count": [[" && ctx.hidden?.[\"gen_ai.tool.name\"] === undefined) {", ") {"]],
+  "step 5: every 1.1 answer names the tool": [["NAMES_THE_TOOL.has(version) && ALLOWS.has(meta.approval.verdict);", "NAMES_THE_TOOL.has(version);"]],
+  "step 5: a 1.0 answer names the tool too": [["const allows = type === \"agent.approval.resolved\" && NAMES_THE_TOOL.has(version) &&", "const allows = type === \"agent.approval.resolved\" &&"]],
+  "step 5: only an approved answer names the tool": [["NAMES_THE_TOOL.has(version) && ALLOWS.has(meta.approval.verdict);", "NAMES_THE_TOOL.has(version) && meta.approval.verdict === \"approved\";"]],
+  "step 5: every 1.1 tool start names the tool": [["const linked = type === \"agent.tool_call.started\" && meta.run.approval_event_id !== undefined;", "const linked = type === \"agent.tool_call.started\" && NAMES_THE_TOOL.has(version);"]],
+  "step 5: the tool-name rule before capture": [["    // 1.1: an answer that allows an action, and a tool start that names its answer, name the tool, in\n    // clear or hidden.\n    const allows = type === \"agent.approval.resolved\" && NAMES_THE_TOOL.has(version) && ALLOWS.has(meta.approval.verdict);\n    const linked = type === \"agent.tool_call.started\" && meta.run.approval_event_id !== undefined;\n    if ((allows || linked) && !present(meta, \"gen_ai.tool.name\") && ctx.hidden?.[\"gen_ai.tool.name\"] === undefined) {\n      return failed(\"missing_field\", \"/metadata/gen_ai/tool/name\");\n    }\n", ""], ["    if (meta.capture !== undefined && meta.run.seq !== 0) return failed(\"capture_not_at_head\", \"/metadata/capture\");\n", "    // 1.1: an answer that allows an action, and a tool start that names its answer, name the tool, in\n    // clear or hidden.\n    const allows = type === \"agent.approval.resolved\" && NAMES_THE_TOOL.has(version) && ALLOWS.has(meta.approval.verdict);\n    const linked = type === \"agent.tool_call.started\" && meta.run.approval_event_id !== undefined;\n    if ((allows || linked) && !present(meta, \"gen_ai.tool.name\") && ctx.hidden?.[\"gen_ai.tool.name\"] === undefined) {\n      return failed(\"missing_field\", \"/metadata/gen_ai/tool/name\");\n    }\n    if (meta.capture !== undefined && meta.run.seq !== 0) return failed(\"capture_not_at_head\", \"/metadata/capture\");\n"]],
+  "7a: the tool name compared on an approval's halves": [["    if (path === \"gen_ai.tool.name\" && end.event_type !== \"agent.tool_call.ended\") continue;\n", ""]],
+  "a 1.1 record read against the 1.0 schemas": [["    const validate = versions[version].validators[type];", "    const validate = versions[\"sanning.agent/1\"].validators[type];"]],
+  "a 1.0 record admits the fields 1.1 adds": [["    const validate = versions[version].validators[type];", "    const v11 = versions[\"sanning.agent/1.1\"].validators[type];\n    const validate = version !== \"sanning.agent/1\" ? versions[version].validators[type] : (r) => { const ok = v11({ ...r, extras: { event_schema: \"sanning.agent/1.1\" } }); validate.errors = v11.errors; return ok; };"]],
   // --- the salt ---
   "7a: the halves compare their salts": [["  for (const [i, path] of PAIR_FIELDS.entries()) {", "  if (end.context.salt !== start.context.salt) return grade(\"pair_field_mismatch\", \"/context/salt\", 99);\n  for (const [i, path] of PAIR_FIELDS.entries()) {"]],
   "7d: the two hand-off records compare their salts": [["          h.record.event.message_hash.toLowerCase() === hash,", "          h.record.event.message_hash.toLowerCase() === hash &&\n          h.record.context.salt === record.context.salt,"]],
@@ -280,7 +322,7 @@ for (const [name, reps] of Object.entries(M)) {
   const f = join(H, `n${i++}.mjs`);
   writeFileSync(f, s);
   const { createReader } = await import(pathToFileURL(f).href);
-  const R = createReader(join(ROOT, "schemas/sanning.agent/1"));
+  const R = createReader(join(ROOT, "schemas/sanning.agent"));
   const CASES = join(ROOT, "conformance/cases");
   const bad = [];
   for (const g of readdirSync(CASES)) for (const n of readdirSync(join(CASES, g))) {
