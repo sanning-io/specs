@@ -200,6 +200,7 @@ function sampleFor(type, path) {
     "gen_ai.tool.call.id": "call_0001",
     "gen_ai.tool.call.arguments": { currency: "EUR" },
     "gen_ai.tool.call.result": { rate: "3.50" },
+    "gen_ai.data_source.id": "kb-fee-schedules",
     "gen_ai.retrieval.query.text": "fee schedule",
     "gen_ai.retrieval.documents": [{ id: "doc-1", score: 0.82 }],
     "outcome.status": failedEnd || kind === "file" ? "failed" : "completed",
@@ -1653,6 +1654,10 @@ for (const type of AGENT_TYPES) {
 {
   const linked = r11("agent.tool_call.started", { all: true, mode: "private" });
   add("data-mode", "private-1.1-linked-start", "A 1.1 tool call start that names its answer, in private mode: the link is an id, so Sanning receives it.", wrap(linked), verified(stepSixFindings(linked)), undefined, sentOf(linked));
+  for (const mode of ["private", "standard"]) {
+    const r = r11("agent.retrieval.started", { all: true, mode });
+    add("data-mode", `${mode}-1.1-retrieval`, `A 1.1 retrieval start that names its data source, in ${mode} mode: the data source id is a name, so it reaches Sanning from standard.`, wrap(r), verified(stepSixFindings(r)), undefined, sentOf(r));
+  }
   for (const mode of MODES) {
     const r = r11("agent.approval.resolved", { all: true, mode });
     add("data-mode", `${mode}-1.1-answer`, `A 1.1 answer that allows an action, in ${mode} mode: the tool name reaches Sanning from standard, the arguments hash only in full.`, wrap(r), verified(stepSixFindings(r)), undefined, sentOf(r));
@@ -2008,6 +2013,54 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   add(g, "edited-after-start-original-skipped", "The same records, read from the original call's end: skipped, so it did not run, and edited is not a refusal.", skipped, verified(), [original, answer, rerun, ran]);
 }
 
+// 1.1: the data source a retrieval reads (agent-events.md sections 5.5 and 9.1, and section 10, step 7a).
+{
+  const g = "data-source";
+  const SOURCE = "kb-fee-schedules";
+  const AT = "/metadata/gen_ai/data_source/id";
+  /** A 1.1 retrieval record. `source`: the id in clear, or null for none. `hide`: the hash in context.hidden instead. */
+  const retrieval = (type, { source = SOURCE, hide, version = V11, change = () => {} } = {}) => {
+    const r = recordOf(type, { version });
+    if (hide !== undefined) r.context.hidden = { "gen_ai.data_source.id": hide };
+    else if (source !== null) setPath(r.metadata, "gen_ai.data_source.id", source);
+    change(r);
+    return wrap(r);
+  };
+  const start = (opts) => retrieval("agent.retrieval.started", opts);
+  const end = (opts) => retrieval("agent.retrieval.ended", opts);
+
+  add(g, "started-names-its-source", "A 1.1 retrieval start that names the data source it queries.", start(), verified());
+  add(g, "ended-names-its-source", "A 1.1 retrieval end that names the data source the documents came from.", end(), verified());
+  add(g, "started-source-hidden", "A 1.1 retrieval start with the data source id hidden: absent in clear, its hash in context.hidden.", start({ hide: jcsHash(SOURCE) }), verified());
+  add(g, "source-hidden-and-present", "A 1.1 retrieval start with the data source id hidden and still present in clear.", start({ change: (r) => (r.context.hidden = { "gen_ai.data_source.id": jcsHash(SOURCE) }) }), failed("hidden_field_present", AT));
+  // The empty string breaks the text's length and its pattern: two errors at one pointer, one reading.
+  add("precedence", "data-source-empty", "A 1.1 retrieval start whose data source id is the empty string: a text is 1 to 256 characters, and both the length and the pattern refuse it at one pointer.", start({ source: "" }), failed("bad_value", AT));
+  add(g, "source-256-characters", "A 1.1 retrieval start whose data source id is 256 characters, the most a text holds.", start({ source: "s".repeat(256) }), verified());
+  add(g, "source-257-characters", "A 1.1 retrieval start whose data source id is 257 characters.", start({ source: "s".repeat(257) }), failed("bad_value", AT));
+  add(g, "source-under-1.0", "A sanning.agent/1 retrieval start that carries the data source id: a 1.0 record reads as it always did, and the field is not in its schema.", start({ version: EVENT_SCHEMA }), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  add(g, "ended-source-under-1.0", "A sanning.agent/1 retrieval end that carries the data source id.", end({ version: EVENT_SCHEMA }), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  const onTool = r11("agent.tool_call.started");
+  setPath(onTool.metadata, "gen_ai.data_source.id", SOURCE);
+  add(g, "source-on-a-tool-call", "A 1.1 tool call start that carries a data source id: the field is a retrieval's only.", wrap(onTool), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  const onOccurred = r11("agent.step.occurred");
+  setPath(onOccurred.metadata, "gen_ai.data_source.id", SOURCE);
+  add(g, "source-on-a-step-that-occurred", "A 1.1 step that occurred and carries a data source id.", wrap(onOccurred), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  const hiddenOnTool = r11("agent.tool_call.started");
+  hiddenOnTool.context.hidden = { "gen_ai.data_source.id": jcsHash(SOURCE) };
+  add(g, "source-hidden-on-a-tool-call", "A 1.1 tool call start whose context.hidden names a data source id: a tool call has no such field to hide.", wrap(hiddenOnTool), failed("unknown_field", "/context/hidden/gen_ai.data_source.id"));
+
+  // Step 7a: the two halves of a retrieval compare the id where both commit one.
+  add(g, "pair-same-source", "A 1.1 retrieval end and its start name one data source.", end(), verified(), [start()]);
+  add(g, "pair-another-source", "A retrieval that started on one data source and ended naming another.", end({ source: "kb-contracts" }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "pair-source-differs-in-case", "The halves name the data source in two cases: the ids are compared as JCS bytes, so case counts.", end({ source: SOURCE.toUpperCase() }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "start-whose-only-end-names-another-source", "The same pair read from the start: an end that names another data source is not this retrieval's end.", start(), verified(["unended"]), [end({ source: "kb-contracts" })]);
+  add(g, "pair-end-hides-the-source", "The end hides the data source id, and its hash is the hash of the start's id.", end({ hide: jcsHash(SOURCE) }), verified(), [start()]);
+  add(g, "pair-start-hides-the-source", "The start hides the data source id, and its hash is the hash of the end's id.", end(), verified(), [start({ hide: jcsHash(SOURCE) })]);
+  add(g, "pair-end-hides-another-source", "The end hides a data source id whose hash is not the hash of the start's id.", end({ hide: jcsHash("kb-contracts") }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "pair-end-hides-the-raw-bytes", "The end hides SHA-256 of the id's own bytes, not of its JCS bytes (the quoted string): the hash commits to another value.", end({ hide: sha256Hex(SOURCE) }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "pair-end-names-no-source", "A 1.1 start that names the data source, and an end that does not: one half commits no value, so nothing is compared.", end({ source: null }), verified(), [start()]);
+}
+
 // Records of the two versions read together: a 1.1 reader pairs them, and step 7k reads a 1.0 end.
 {
   const g = "cross-version";
@@ -2026,6 +2079,9 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   const end11 = r11("agent.tool_call.ended");
   const refusal10 = recordOf("agent.approval.resolved");
   refusal10.metadata.approval.verdict = "rejected";
+  const sourceEnd = r11("agent.retrieval.ended");
+  setPath(sourceEnd.metadata, "gen_ai.data_source.id", "kb-fee-schedules");
+  add(g, "retrieval-end-1.1-names-a-source-start-1.0", "A 1.1 retrieval end that names a data source, and the sanning.agent/1 start it names, which cannot: nothing is compared, and the two pair.", wrap(sourceEnd), verified(), [wrap(v10("agent.retrieval.started"))]);
   add(g, "end-1.1-refusal-1.0", "A 1.1 end that ran, beside a sanning.agent/1 rejection of its start: step 7h reads across versions.", wrap(end11), verified(["ran_after_refusal"]), [wrap(v10("agent.tool_call.started")), wrap(refusal10)]);
 }
 

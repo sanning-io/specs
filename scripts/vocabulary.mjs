@@ -437,6 +437,8 @@ function genAiTree(type, version) {
   // 1.1: the tool an approval is about, by name. Required on an answer that allows an action, in
   // clear or hidden, which step 5 reads (agent-events.md section 10).
   if (version === EVENT_SCHEMA_1_1 && kind === "approval") c.tool = obj({ name: leaf(C("text"), { hide: true }) });
+  // 1.1: the data source a retrieval reads, as the GenAI system names it (agent-events.md section 5.5).
+  if (version === EVENT_SCHEMA_1_1 && kind === "retrieval") c.data_source = obj({ id: leaf(C("text"), { hide: true }) });
   if (type === "agent.retrieval.started") {
     c.retrieval = obj({ query: obj({ text: leaf(C("string"), { reveal: true }) }) });
   }

@@ -58,6 +58,9 @@
         "conversation": {
           "id": "thread-0001"
         },
+        "data_source": {
+          "id": "kb-fee-schedules"
+        },
         "retrieval": {
           "documents": [
             {

@@ -2700,6 +2700,14 @@
     "about": "A 1.1 tool call start that names its answer, in private mode: the link is an id, so Sanning receives it."
   },
   {
+    "case": "data-mode/private-1.1-retrieval",
+    "about": "A 1.1 retrieval start that names its data source, in private mode: the data source id is a name, so it reaches Sanning from standard."
+  },
+  {
+    "case": "data-mode/standard-1.1-retrieval",
+    "about": "A 1.1 retrieval start that names its data source, in standard mode: the data source id is a name, so it reaches Sanning from standard."
+  },
+  {
     "case": "data-mode/private-1.1-answer",
     "about": "A 1.1 answer that allows an action, in private mode: the tool name reaches Sanning from standard, the arguments hash only in full."
   },
@@ -3048,6 +3056,90 @@
     "about": "The same records, read from the original call's end: skipped, so it did not run, and edited is not a refusal."
   },
   {
+    "case": "data-source/started-names-its-source",
+    "about": "A 1.1 retrieval start that names the data source it queries."
+  },
+  {
+    "case": "data-source/ended-names-its-source",
+    "about": "A 1.1 retrieval end that names the data source the documents came from."
+  },
+  {
+    "case": "data-source/started-source-hidden",
+    "about": "A 1.1 retrieval start with the data source id hidden: absent in clear, its hash in context.hidden."
+  },
+  {
+    "case": "data-source/source-hidden-and-present",
+    "about": "A 1.1 retrieval start with the data source id hidden and still present in clear."
+  },
+  {
+    "case": "precedence/data-source-empty",
+    "about": "A 1.1 retrieval start whose data source id is the empty string: a text is 1 to 256 characters, and both the length and the pattern refuse it at one pointer."
+  },
+  {
+    "case": "data-source/source-256-characters",
+    "about": "A 1.1 retrieval start whose data source id is 256 characters, the most a text holds."
+  },
+  {
+    "case": "data-source/source-257-characters",
+    "about": "A 1.1 retrieval start whose data source id is 257 characters."
+  },
+  {
+    "case": "data-source/source-under-1.0",
+    "about": "A sanning.agent/1 retrieval start that carries the data source id: a 1.0 record reads as it always did, and the field is not in its schema."
+  },
+  {
+    "case": "data-source/ended-source-under-1.0",
+    "about": "A sanning.agent/1 retrieval end that carries the data source id."
+  },
+  {
+    "case": "data-source/source-on-a-tool-call",
+    "about": "A 1.1 tool call start that carries a data source id: the field is a retrieval's only."
+  },
+  {
+    "case": "data-source/source-on-a-step-that-occurred",
+    "about": "A 1.1 step that occurred and carries a data source id."
+  },
+  {
+    "case": "data-source/source-hidden-on-a-tool-call",
+    "about": "A 1.1 tool call start whose context.hidden names a data source id: a tool call has no such field to hide."
+  },
+  {
+    "case": "data-source/pair-same-source",
+    "about": "A 1.1 retrieval end and its start name one data source."
+  },
+  {
+    "case": "data-source/pair-another-source",
+    "about": "A retrieval that started on one data source and ended naming another."
+  },
+  {
+    "case": "data-source/pair-source-differs-in-case",
+    "about": "The halves name the data source in two cases: the ids are compared as JCS bytes, so case counts."
+  },
+  {
+    "case": "data-source/start-whose-only-end-names-another-source",
+    "about": "The same pair read from the start: an end that names another data source is not this retrieval's end."
+  },
+  {
+    "case": "data-source/pair-end-hides-the-source",
+    "about": "The end hides the data source id, and its hash is the hash of the start's id."
+  },
+  {
+    "case": "data-source/pair-start-hides-the-source",
+    "about": "The start hides the data source id, and its hash is the hash of the end's id."
+  },
+  {
+    "case": "data-source/pair-end-hides-another-source",
+    "about": "The end hides a data source id whose hash is not the hash of the start's id."
+  },
+  {
+    "case": "data-source/pair-end-hides-the-raw-bytes",
+    "about": "The end hides SHA-256 of the id's own bytes, not of its JCS bytes (the quoted string): the hash commits to another value."
+  },
+  {
+    "case": "data-source/pair-end-names-no-source",
+    "about": "A 1.1 start that names the data source, and an end that does not: one half commits no value, so nothing is compared."
+  },
+  {
     "case": "cross-version/end-1.1-start-1.0",
     "about": "A 1.1 tool call end that names a sanning.agent/1 start: the two versions pair."
   },
@@ -3078,6 +3170,10 @@
   {
     "case": "cross-version/linked-start-answer-1.0-rejected",
     "about": "A 1.1 start that names a sanning.agent/1 answer that rejected, and the call ran."
+  },
+  {
+    "case": "cross-version/retrieval-end-1.1-names-a-source-start-1.0",
+    "about": "A 1.1 retrieval end that names a data source, and the sanning.agent/1 start it names, which cannot: nothing is compared, and the two pair."
   },
   {
     "case": "cross-version/end-1.1-refusal-1.0",

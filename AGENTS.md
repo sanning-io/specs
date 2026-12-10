@@ -33,7 +33,7 @@ Node.js 22 or later. Run each from the repository root.
 CI=true npm ci     # install the one dependency, the JSON Schema validator
 npm run generate   # rewrite the schemas, the cases and the index
 npm test           # the committed files match the generator, every case reads as expected.json says, and agent-events.md names every type, field, reason and finding
-npm run mutate     # 246 alternative readings; fails if any one leaves every case reading the same
+npm run mutate     # 257 alternative readings; fails if any one leaves every case reading the same
 ```
 
 A change is ready when `npm run generate` changes no committed file, and `npm test` and `npm run mutate` pass.

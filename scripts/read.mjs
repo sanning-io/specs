@@ -50,6 +50,7 @@ const PAIR_FIELDS = [
   "gen_ai.operation.name",
   "gen_ai.provider.name",
   "gen_ai.tool.name",
+  "gen_ai.data_source.id",
   "approval.subject_event_id",
   "approval.actor",
   "approval.policy_hash",
