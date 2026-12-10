@@ -1,0 +1,13 @@
+{
+  "valid": false,
+  "verdict": "failed",
+  "reason": "bad_value",
+  "at": "/metadata/run/approval_event_id",
+  "reasons": [
+    {
+      "reason": "bad_value",
+      "at": "/metadata/run/approval_event_id"
+    }
+  ],
+  "findings": []
+}

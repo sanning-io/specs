@@ -1,0 +1,58 @@
+{
+  "event_id": "473f9f9c-3b8a-4eb7-ac78-33215a84192c",
+  "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+  "record": {
+    "payload_version": 1,
+    "spec_version": "sanning.events/v2",
+    "event_type": "agent.tool_call.ended",
+    "subject": {
+      "type": "agent",
+      "agent_id": "agent-a"
+    },
+    "previous_hash": "GENESIS",
+    "event": {
+      "content_hash": "7492488cc82cc00c590e3345ba2a9d9bff453b3e21046f4c859fcb153ae33bb4"
+    },
+    "context": {
+      "data_mode": "private",
+      "salt": "d42f771fbf3eabf34700611df244d999"
+    },
+    "metadata": {
+      "run": {
+        "run_id": "1d098697-d147-430e-b42f-0f58158a4f90",
+        "parent_run_id": "0b2a3e01-e861-43b8-a5da-0739e7b88d50",
+        "root_run_id": "0b2a3e01-e861-43b8-a5da-0739e7b88d50",
+        "seq": 3,
+        "prev_event_id": "f6615887-30bc-45cd-9614-fd52ce01126e",
+        "started_event_id": "3111e2a9-96c9-4b3f-a480-bc37cc0e1738"
+      },
+      "otel": {
+        "scope": {
+          "name": "@sanning/anchor-langchain",
+          "version": "1.0.0",
+          "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+        }
+      },
+      "gen_ai": {
+        "operation": {
+          "name": "execute_tool"
+        },
+        "tool": {
+          "call": {
+            "id": "call_46dabbe7b5"
+          },
+          "name": "pay_claim"
+        },
+        "conversation": {
+          "id": "thread-rt"
+        }
+      },
+      "outcome": {
+        "status": "completed"
+      }
+    },
+    "extras": {
+      "event_schema": "sanning.agent/1.1"
+    }
+  }
+}

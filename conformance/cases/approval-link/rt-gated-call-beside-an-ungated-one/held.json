@@ -1,0 +1,277 @@
+[
+  {
+    "event_id": "ef68b5f0-aa00-4c99-8ac7-3b26ae7ede8b",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.approval.requested",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "5dd8a5527ca222e55d7786bdc4efef4bf94a26ce4d585e69ff47986f59cfd9bc"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "c4a45716509fba725f8ecba47c2068e3"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "04cd83cd-febd-4673-a048-0473528f7b85",
+          "parent_run_id": "b847c56e-c348-4e5a-bfd6-c5de7b64915a",
+          "root_run_id": "b847c56e-c348-4e5a-bfd6-c5de7b64915a",
+          "seq": 3,
+          "prev_event_id": "36ad8b4a-7e2f-4fb7-a0ac-c8e2e04f1908"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "approval": {
+          "actor": "human",
+          "subject_event_id": "9f0da61d-59b9-47b5-94eb-755071ff394d",
+          "arguments_hash": "e9fad0ea4213810d1754fed2438eedec7c5cef6f589311ae49657620f1a5baf5"
+        },
+        "gen_ai": {
+          "conversation": {
+            "id": "thread-rt"
+          },
+          "tool": {
+            "name": "refund_claim"
+          }
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  },
+  {
+    "event_id": "f2cfab0d-c36d-4fa0-86b8-ba15912753e6",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.approval.resolved",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "d69a5ba2efc8a7fa11d792092cc9d2b0fd22abecb281e4bd0c98c314e2756987"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "83f3daee5863c34312b10259a36fd99f"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "aed67434-3113-4578-bff5-de7ab8bcb5fe",
+          "parent_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "root_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "seq": 1,
+          "prev_event_id": "7d3bef4b-0de9-41e0-9c27-84c5dd11dc7c",
+          "started_event_id": "ef68b5f0-aa00-4c99-8ac7-3b26ae7ede8b"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "approval": {
+          "actor": "human",
+          "subject_event_id": "9f0da61d-59b9-47b5-94eb-755071ff394d",
+          "verdict": "approved",
+          "arguments_hash": "e9fad0ea4213810d1754fed2438eedec7c5cef6f589311ae49657620f1a5baf5"
+        },
+        "gen_ai": {
+          "tool": {
+            "name": "refund_claim"
+          },
+          "conversation": {
+            "id": "thread-rt"
+          }
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  },
+  {
+    "event_id": "79b3d626-c582-4697-b05e-904abd471870",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.tool_call.started",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "e9fad0ea4213810d1754fed2438eedec7c5cef6f589311ae49657620f1a5baf5"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "3ccb3619d4b33d41aca5837fabf9826e"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "b5830c3d-8b22-4a36-8cb2-a3edbdbab188",
+          "parent_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "root_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "seq": 2,
+          "prev_event_id": "53a6a0cb-9606-484b-9bc2-4fa0c2f965f6",
+          "approval_event_id": "f2cfab0d-c36d-4fa0-86b8-ba15912753e6"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "gen_ai": {
+          "operation": {
+            "name": "execute_tool"
+          },
+          "tool": {
+            "call": {
+              "id": "call_0"
+            },
+            "name": "refund_claim"
+          },
+          "conversation": {
+            "id": "thread-rt"
+          }
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  },
+  {
+    "event_id": "9926bb59-8d33-4112-b692-5efd60b25a3c",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.tool_call.started",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "9672ea0fcaa8264650835f44a4e6ac1749c80d5ecd0b9119bdcb12c6ee1e55fc"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "3ccb3619d4b33d41aca5837fabf9826e"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "afa2a3f5-fe67-47c3-8204-f03fb564cb7a",
+          "parent_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "root_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "seq": 4,
+          "prev_event_id": "fe158a08-0203-4c59-9ea2-a1e2bd34a00e"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "gen_ai": {
+          "operation": {
+            "name": "execute_tool"
+          },
+          "tool": {
+            "call": {
+              "id": "call_0"
+            },
+            "name": "lookup"
+          },
+          "conversation": {
+            "id": "thread-rt"
+          }
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  },
+  {
+    "event_id": "7ac02331-5ac8-466e-a9cc-dfd314fceccb",
+    "public_key": "9c0735cc64e7568004e105acb5ce048ac4f23f1b83fb492a42faa5d5bf16a886",
+    "record": {
+      "payload_version": 1,
+      "spec_version": "sanning.events/v2",
+      "event_type": "agent.tool_call.ended",
+      "subject": {
+        "type": "agent",
+        "agent_id": "agent-a"
+      },
+      "previous_hash": "GENESIS",
+      "event": {
+        "content_hash": "7492488cc82cc00c590e3345ba2a9d9bff453b3e21046f4c859fcb153ae33bb4"
+      },
+      "context": {
+        "data_mode": "private",
+        "salt": "d42f771fbf3eabf34700611df244d999"
+      },
+      "metadata": {
+        "run": {
+          "run_id": "afa2a3f5-fe67-47c3-8204-f03fb564cb7a",
+          "parent_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "root_run_id": "a2306543-2457-4ddb-8dd4-e09c6804dc43",
+          "seq": 5,
+          "prev_event_id": "2436cbdd-255a-491a-8847-f9d4e168be6a",
+          "started_event_id": "9926bb59-8d33-4112-b692-5efd60b25a3c"
+        },
+        "otel": {
+          "scope": {
+            "name": "@sanning/anchor-langchain",
+            "version": "1.0.0",
+            "schema_url": "https://opentelemetry.io/schemas/1.41.0"
+          }
+        },
+        "gen_ai": {
+          "operation": {
+            "name": "execute_tool"
+          },
+          "tool": {
+            "call": {
+              "id": "call_0"
+            },
+            "name": "lookup"
+          },
+          "conversation": {
+            "id": "thread-rt"
+          }
+        },
+        "outcome": {
+          "status": "completed"
+        }
+      },
+      "extras": {
+        "event_schema": "sanning.agent/1.1"
+      }
+    }
+  }
+]

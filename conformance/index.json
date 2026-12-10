@@ -1317,7 +1317,7 @@
   },
   {
     "case": "event-schema/unknown-minor",
-    "about": "sanning.agent/1.1, a later minor this reader does not know: incomplete, never verified."
+    "about": "sanning.agent/1.2, a later minor this reader does not know: incomplete, never verified."
   },
   {
     "case": "event-schema/missing",
@@ -1353,7 +1353,7 @@
   },
   {
     "case": "event-schema/unknown-minor-new-type",
-    "about": "agent.memory.read under sanning.agent/1.1: a type a later minor adds reads incomplete, never failed, because the version is read before the type."
+    "about": "agent.memory.read under sanning.agent/1.2: a type a later minor adds reads incomplete, never failed, because the version is read before the type."
   },
   {
     "case": "event-schema/unknown-major-new-type",
@@ -1362,6 +1362,10 @@
   {
     "case": "event-schema/unknown-type-known-version",
     "about": "agent.memory.read under sanning.agent/1, a version this reader knows: the type is outside that version's set."
+  },
+  {
+    "case": "event-schema/unknown-type-known-minor",
+    "about": "agent.memory.read under sanning.agent/1.1, a version this reader knows: 1.1 adds fields and no type, so the type is outside its set."
   },
   {
     "case": "data-mode/private",
@@ -2538,5 +2542,665 @@
   {
     "case": "pairing/end-names-a-step-occurred",
     "about": "A step end names an agent.step.occurred as its start: a step that occurred begins nothing."
+  },
+  {
+    "case": "valid/agent.run_opened-1.1-required-only",
+    "about": "An agent.run_opened record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.run_opened-1.1-every-field",
+    "about": "An agent.run_opened record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.run_closed-1.1-required-only",
+    "about": "An agent.run_closed record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.run_closed-1.1-every-field",
+    "about": "An agent.run_closed record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.step.started-1.1-required-only",
+    "about": "An agent.step.started record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.step.started-1.1-every-field",
+    "about": "An agent.step.started record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.step.ended-1.1-required-only",
+    "about": "An agent.step.ended record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.step.ended-1.1-every-field",
+    "about": "An agent.step.ended record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.model_call.started-1.1-required-only",
+    "about": "An agent.model_call.started record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.model_call.started-1.1-every-field",
+    "about": "An agent.model_call.started record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.model_call.ended-1.1-required-only",
+    "about": "An agent.model_call.ended record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.model_call.ended-1.1-every-field",
+    "about": "An agent.model_call.ended record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.tool_call.started-1.1-required-only",
+    "about": "An agent.tool_call.started record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.tool_call.started-1.1-every-field",
+    "about": "An agent.tool_call.started record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.tool_call.ended-1.1-required-only",
+    "about": "An agent.tool_call.ended record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.tool_call.ended-1.1-every-field",
+    "about": "An agent.tool_call.ended record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.retrieval.started-1.1-required-only",
+    "about": "An agent.retrieval.started record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.retrieval.started-1.1-every-field",
+    "about": "An agent.retrieval.started record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.retrieval.ended-1.1-required-only",
+    "about": "An agent.retrieval.ended record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.retrieval.ended-1.1-every-field",
+    "about": "An agent.retrieval.ended record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.approval.requested-1.1-required-only",
+    "about": "An agent.approval.requested record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.approval.requested-1.1-every-field",
+    "about": "An agent.approval.requested record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.approval.resolved-1.1-required-only",
+    "about": "An agent.approval.resolved record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.approval.resolved-1.1-every-field",
+    "about": "An agent.approval.resolved record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.handoff.sent-1.1-required-only",
+    "about": "An agent.handoff.sent record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.handoff.sent-1.1-every-field",
+    "about": "An agent.handoff.sent record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.handoff.received-1.1-required-only",
+    "about": "An agent.handoff.received record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.handoff.received-1.1-every-field",
+    "about": "An agent.handoff.received record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.decision-1.1-required-only",
+    "about": "An agent.decision record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.decision-1.1-every-field",
+    "about": "An agent.decision record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.custom-1.1-required-only",
+    "about": "An agent.custom record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.custom-1.1-every-field",
+    "about": "An agent.custom record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.file-1.1-required-only",
+    "about": "An agent.file record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.file-1.1-every-field",
+    "about": "An agent.file record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.error-1.1-required-only",
+    "about": "An agent.error record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.error-1.1-every-field",
+    "about": "An agent.error record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.step.occurred-1.1-required-only",
+    "about": "An agent.step.occurred record under sanning.agent/1.1 with only its required fields."
+  },
+  {
+    "case": "valid/agent.step.occurred-1.1-every-field",
+    "about": "An agent.step.occurred record under sanning.agent/1.1 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "data-mode/private-1.1-linked-start",
+    "about": "A 1.1 tool call start that names its answer, in private mode: the link is an id, so Sanning receives it."
+  },
+  {
+    "case": "data-mode/private-1.1-retrieval",
+    "about": "A 1.1 retrieval start that names its data source, in private mode: the data source id is a name, so it reaches Sanning from standard."
+  },
+  {
+    "case": "data-mode/standard-1.1-retrieval",
+    "about": "A 1.1 retrieval start that names its data source, in standard mode: the data source id is a name, so it reaches Sanning from standard."
+  },
+  {
+    "case": "data-mode/private-1.1-answer",
+    "about": "A 1.1 answer that allows an action, in private mode: the tool name reaches Sanning from standard, the arguments hash only in full."
+  },
+  {
+    "case": "data-mode/standard-1.1-answer",
+    "about": "A 1.1 answer that allows an action, in standard mode: the tool name reaches Sanning from standard, the arguments hash only in full."
+  },
+  {
+    "case": "data-mode/full-1.1-answer",
+    "about": "A 1.1 answer that allows an action, in full mode: the tool name reaches Sanning from standard, the arguments hash only in full."
+  },
+  {
+    "case": "approval-link/start-names-its-answer",
+    "about": "A 1.1 tool call start that names the answer that let it run, and the tool, read on its own."
+  },
+  {
+    "case": "approval-link/start-names-its-answer-tool-hidden",
+    "about": "A 1.1 tool call start that names its answer, with the tool name hidden: in clear or hidden, the tool is named."
+  },
+  {
+    "case": "approval-link/start-link-without-tool-name",
+    "about": "A 1.1 tool call start that names its answer and not the tool: a linked start names the tool, in clear or hidden."
+  },
+  {
+    "case": "approval-link/start-link-hidden-other-field-no-tool-name",
+    "about": "A 1.1 tool call start that names its answer, hides another field and not the tool name: only a hidden tool name names the tool."
+  },
+  {
+    "case": "approval-link/start-link-not-an-event-id",
+    "about": "A 1.1 tool call start whose link is not an event_id."
+  },
+  {
+    "case": "approval-link/start-link-null",
+    "about": "A 1.1 tool call start whose link is null: a start that no answer let run carries no link."
+  },
+  {
+    "case": "approval-link/start-link-under-1.0",
+    "about": "A sanning.agent/1 tool call start that carries the 1.1 link: a 1.0 record reads as it always did, and the field is not in its schema."
+  },
+  {
+    "case": "approval-link/end-carries-a-link",
+    "about": "A 1.1 tool call end that carries the link: the link is on the start."
+  },
+  {
+    "case": "approval-link/answer-approved-names-tool-and-arguments",
+    "about": "A 1.1 answer that approved, naming the tool and the arguments' hash."
+  },
+  {
+    "case": "approval-link/answer-approved-tool-hidden",
+    "about": "A 1.1 answer that approved, with the tool name hidden."
+  },
+  {
+    "case": "approval-link/answer-approved-without-tool-name",
+    "about": "A 1.1 answer that approved and does not name the tool: an answer that allows an action names it, in clear or hidden."
+  },
+  {
+    "case": "approval-link/answer-edited-without-tool-name",
+    "about": "A 1.1 answer that edited the action and does not name the tool."
+  },
+  {
+    "case": "approval-link/answer-rejected-without-tool-name",
+    "about": "A 1.1 answer that rejected: it allows nothing, so it need not name the tool."
+  },
+  {
+    "case": "approval-link/answer-responded-without-tool-name",
+    "about": "A 1.1 answer that responded: it allows nothing, so it need not name the tool."
+  },
+  {
+    "case": "approval-link/answer-without-arguments-hash",
+    "about": "A 1.1 answer that approved and names the tool with no arguments hash, as for arguments with no JCS bytes."
+  },
+  {
+    "case": "approval-link/answer-tool-name-control-character",
+    "about": "A 1.1 answer whose tool name holds a newline."
+  },
+  {
+    "case": "approval-link/answer-arguments-hash-upper-case",
+    "about": "A 1.1 answer whose arguments hash is in upper-case hex: a sha256 is 64 lowercase hex characters."
+  },
+  {
+    "case": "approval-link/answer-arguments-hash-not-a-hash",
+    "about": "A 1.1 answer whose arguments hash is the arguments themselves."
+  },
+  {
+    "case": "approval-link/answer-tool-unknown-member",
+    "about": "A 1.1 answer with an unknown member beside the tool name."
+  },
+  {
+    "case": "approval-link/answer-tool-name-under-1.0",
+    "about": "A sanning.agent/1 answer that names the tool: a 1.0 record reads as it always did, and the field is not in its schema."
+  },
+  {
+    "case": "approval-link/answer-arguments-hash-under-1.0",
+    "about": "A sanning.agent/1 answer with an arguments hash: not in the 1.0 schema."
+  },
+  {
+    "case": "approval-link/request-names-tool-and-arguments",
+    "about": "A 1.1 request that names the tool and the arguments' hash, both optional."
+  },
+  {
+    "case": "approval-link/request-arguments-hash-not-a-hash",
+    "about": "A 1.1 request whose arguments hash is 63 hex characters."
+  },
+  {
+    "case": "approval-link/request-tool-name-hidden",
+    "about": "A 1.1 request with the tool name hidden."
+  },
+  {
+    "case": "approval-link/request-arguments-hash-under-1.0",
+    "about": "A sanning.agent/1 request with an arguments hash: not in the 1.0 schema."
+  },
+  {
+    "case": "approval-link/edited-answer-names-another-tool-than-its-request",
+    "about": "A 1.1 request for refund_claim answered edited to pay_claim: the halves pair, because an approval's halves do not compare the tool name."
+  },
+  {
+    "case": "approval-link/edited-answer-carries-another-arguments-hash-than-its-request",
+    "about": "A 1.1 request for these arguments answered edited with other arguments: the halves pair, because an approval's halves do not compare the arguments hash."
+  },
+  {
+    "case": "precedence/capture-before-tool-name",
+    "about": "A 1.1 answer that approved, names no tool, and carries a cannot-capture list off the first record: capture_not_at_head is read first."
+  },
+  {
+    "case": "approval-link/ran-as-approved",
+    "about": "The start names an answer that approved refund_claim with these arguments, and the call ran so: no finding."
+  },
+  {
+    "case": "approval-link/ran-as-edited",
+    "about": "The start names an answer that edited the call, and the call ran with the edit: no finding."
+  },
+  {
+    "case": "approval-link/ran-after-rejected",
+    "about": "The start names an answer that rejected, and the call ran."
+  },
+  {
+    "case": "approval-link/refusal-names-another-tool",
+    "about": "The start names a rejection that names another tool: a refusal allows no action, so 7k compares no name with it."
+  },
+  {
+    "case": "approval-link/failed-after-responded",
+    "about": "The start names an answer that responded, and the call ended failed: failed is a run."
+  },
+  {
+    "case": "approval-link/ran-another-tool",
+    "about": "The answer approved refund_claim, and the start that names it ran pay_claim with the same arguments."
+  },
+  {
+    "case": "approval-link/ran-other-arguments",
+    "about": "The answer approved these arguments, and the start that names it ran other arguments: its content hash is not the answer's arguments hash."
+  },
+  {
+    "case": "approval-link/ran-another-tool-with-other-arguments",
+    "about": "The tool and the arguments both differ from what the answer approved: one finding."
+  },
+  {
+    "case": "approval-link/edited-ran-as-requested",
+    "about": "The answer edited the arguments, and the call ran with the arguments the request held: not what the edit allowed."
+  },
+  {
+    "case": "approval-link/answer-hides-the-tool-name",
+    "about": "The answer hides the tool name, and its hash is the hash of the name the start ran: the names agree."
+  },
+  {
+    "case": "approval-link/answer-hides-another-tool-name",
+    "about": "The answer hides the tool name, and its hash is not the hash of the name the start ran."
+  },
+  {
+    "case": "approval-link/start-hides-the-tool-name",
+    "about": "The start hides the tool name, and its hash is the hash of the name the answer allowed: the names agree."
+  },
+  {
+    "case": "approval-link/start-hides-another-tool-name",
+    "about": "The start hides the tool name, and its hash is not the hash of the name the answer allowed."
+  },
+  {
+    "case": "approval-link/no-arguments-hash-names-agree",
+    "about": "The arguments hold an integer past 2^53 - 1, which JCS cannot encode: the answer carries no arguments hash, the start commits to the hook's object as in version 1.0, and only the names are compared, which agree."
+  },
+  {
+    "case": "approval-link/no-arguments-hash-names-differ",
+    "about": "The same answer with no arguments hash, and the start ran another tool: the names are compared, and differ."
+  },
+  {
+    "case": "approval-link/answer-not-held",
+    "about": "The start names an answer the verifier does not hold: no finding, as in step 7h."
+  },
+  {
+    "case": "approval-link/answer-under-another-key",
+    "about": "The only record under the answer's event_id is a rejection another key signed: it is not this agent's answer."
+  },
+  {
+    "case": "approval-link/answer-that-fails",
+    "about": "The only record under the answer's event_id is a rejection that does not itself verify: it answers nothing."
+  },
+  {
+    "case": "approval-link/skipped-end",
+    "about": "The start names a rejection, and the call ended skipped: it did not run."
+  },
+  {
+    "case": "approval-link/interrupted-end",
+    "about": "The start names a rejection, and the call ended interrupted: it stopped at an interrupt."
+  },
+  {
+    "case": "approval-link/start-under-1.0-names-no-answer",
+    "about": "A sanning.agent/1 start, which carries no link, beside an answer that approved another tool: 7k reads only a start that names its answer."
+  },
+  {
+    "case": "approval-link/answer-about-the-start-not-named-by-it",
+    "about": "A 1.1 start that names no answer, beside an answer that approved another tool and whose subject is this start: 7k reads the start's link, never an answer's subject."
+  },
+  {
+    "case": "approval-link/read-from-the-start",
+    "about": "The start that names a rejection, read with its completed end: the finding is on the end, not the start."
+  },
+  {
+    "case": "approval-link/start-of-another-call",
+    "about": "The end's only candidate start is another tool call's, and it names a rejection: it is not this end's start (step 7a), so step 7k reads nothing."
+  },
+  {
+    "case": "approval-link/two-runs-name-a-request",
+    "about": "Two starts whose links name a held request, not an answer, and both ran: a link names an answer, so nothing is read."
+  },
+  {
+    "case": "approval-link/refusal-named-by-subject-and-by-link",
+    "about": "The start names a rejection whose subject is this start too: step 7h and step 7k both read it, and the finding is made once."
+  },
+  {
+    "case": "approval-link/refusal-after-a-gap-in-step-order",
+    "about": "A linked call that ran after a rejection, with a gap before its end: the findings in step order, 7i, then 7k."
+  },
+  {
+    "case": "approval-link/ran-twice",
+    "about": "Two starts name one answer, and both calls ran: the answer let one call run, and two did."
+  },
+  {
+    "case": "approval-link/retried-after-a-failure",
+    "about": "The first call under the answer ended failed, and a retry with its own start ran: every end that ran counts, a retry included."
+  },
+  {
+    "case": "approval-link/failed-before-a-retry",
+    "about": "The same retry read from the end that failed: it ran too."
+  },
+  {
+    "case": "approval-link/second-end-skipped",
+    "about": "A second start names the answer and ended skipped: it did not run."
+  },
+  {
+    "case": "approval-link/second-end-interrupted",
+    "about": "A second start names the answer and ended interrupted."
+  },
+  {
+    "case": "approval-link/second-start-not-held",
+    "about": "A second end that ran is held, and its start is not: nothing shows which answer it ran under."
+  },
+  {
+    "case": "approval-link/second-run-under-another-key",
+    "about": "Another key's start and end name this answer's event_id: not this agent's run."
+  },
+  {
+    "case": "approval-link/second-run-in-another-invocation",
+    "about": "A second start under this key names the same answer from another invocation, and ran: a run under one answer counts from any invocation."
+  },
+  {
+    "case": "approval-link/one-start-ended-twice",
+    "about": "One start that names the answer, and two ends of it that ran: two ends of one start are step 7b's ended_more_than_once, on the start, not a second run."
+  },
+  {
+    "case": "approval-link/ran-twice-after-rejected",
+    "about": "Two starts name one rejection, and both ran."
+  },
+  {
+    "case": "approval-link/ran-twice-another-tool",
+    "about": "Two starts name one approval of refund_claim, and both ran pay_claim: the findings in their order."
+  },
+  {
+    "case": "approval-link/start-under-another-key-same-event-id",
+    "about": "A start under another key has the event_id the end names and names this key's rejection: it is not the end's start (7a), so the end reads start_absent and seq_gap and 7k reads nothing."
+  },
+  {
+    "case": "approval-link/ran-after-rejected-answer-key-in-upper-case",
+    "about": "The rejection's envelope key is in upper case: a key compares as a key."
+  },
+  {
+    "case": "approval-link/ran-after-rejected-start-key-in-upper-case",
+    "about": "The start's envelope key is in upper case, read from its end."
+  },
+  {
+    "case": "approval-link/ran-twice-second-run-key-in-upper-case",
+    "about": "The second run's envelope keys are in upper case: it is this key's run."
+  },
+  {
+    "case": "approval-link/end-names-no-tool",
+    "about": "The end names no tool, and the start ran delete_everything under an approval of refund_claim: the tool that ran is the start's."
+  },
+  {
+    "case": "approval-link/edited-ran-another-tool-same-arguments",
+    "about": "The answer edited the call to issue_credit with these arguments, and refund_claim ran with the same arguments: the names are compared for an edit too."
+  },
+  {
+    "case": "approval-link/answer-names-a-tool-with-no-jcs-bytes",
+    "about": "The answer names a tool whose name holds a lone surrogate, which JCS cannot encode, and refund_claim ran: a name with no JCS bytes commits to nothing, so it is not the name that ran."
+  },
+  {
+    "case": "approval-link/second-end-does-not-verify",
+    "about": "A second start names the answer, and its end carries an unknown member: it does not verify, so it counts as no run."
+  },
+  {
+    "case": "approval-link/second-end-names-another-call-than-its-start",
+    "about": "A second start names the answer, and its end carries another call id than the start: the end's start does not grade clean (7a), so it counts as no run."
+  },
+  {
+    "case": "approval-link/rt-tool-renamed-same-arguments",
+    "about": "The answer approved refund_claim, and the call that names it ran pay_claim, with the same call id and arguments: the tool is not the one allowed."
+  },
+  {
+    "case": "approval-link/rt-call-ids-reused-after-a-refused-turn",
+    "about": "A provider restarts call ids at call_0: an earlier turn's call_0 was rejected, and this turn's call_0 ran under its own approval. The start names its own answer: no finding."
+  },
+  {
+    "case": "approval-link/rt-pause-resumed-twice-first-run",
+    "about": "One pause resumed twice. The first resume's answer approved, and its call ran: it ran under its own answer, before any refusal, so no finding."
+  },
+  {
+    "case": "approval-link/rt-pause-resumed-twice-second-run",
+    "about": "The second resume's answer rejected, and its call ran anyway: the start names the rejection."
+  },
+  {
+    "case": "approval-link/rt-ungated-call-reuses-the-id",
+    "about": "An ungated lookup reuses call_0, the approved call's id, in the same invocation, and ran: its start names no answer, so no finding."
+  },
+  {
+    "case": "approval-link/rt-gated-call-beside-an-ungated-one",
+    "about": "The approved call_0, read beside the ungated lookup that reuses its id: one start names the answer, so it ran once."
+  },
+  {
+    "case": "approval-link/rt-edit-switches-tools",
+    "about": "The answer edited refund_claim 5000 to pay_claim 4000, and the start names pay_claim with 4000, the tool that ran: no finding."
+  },
+  {
+    "case": "approval-link/edited-after-start-new-start-ran",
+    "about": "An approval about a call that had started, answered edited: the original start ended skipped, and the edited call ran as a new start that names the answer. No finding."
+  },
+  {
+    "case": "approval-link/edited-after-start-original-skipped",
+    "about": "The same records, read from the original call's end: skipped, so it did not run, and edited is not a refusal."
+  },
+  {
+    "case": "data-source/started-names-its-source",
+    "about": "A 1.1 retrieval start that names the data source it queries."
+  },
+  {
+    "case": "data-source/ended-names-its-source",
+    "about": "A 1.1 retrieval end that names the data source the documents came from."
+  },
+  {
+    "case": "data-source/started-source-hidden",
+    "about": "A 1.1 retrieval start with the data source id hidden: absent in clear, its hash in context.hidden."
+  },
+  {
+    "case": "data-source/source-hidden-and-present",
+    "about": "A 1.1 retrieval start with the data source id hidden and still present in clear."
+  },
+  {
+    "case": "precedence/data-source-empty",
+    "about": "A 1.1 retrieval start whose data source id is the empty string: a text is 1 to 256 characters, and both the length and the pattern refuse it at one pointer."
+  },
+  {
+    "case": "data-source/source-control-character",
+    "about": "A 1.1 retrieval start whose data source id holds a BEL character: a text allows no control characters."
+  },
+  {
+    "case": "data-source/source-hidden-under-1.0",
+    "about": "A sanning.agent/1 retrieval start whose context.hidden names a data source id: a 1.0 record has no such field to hide."
+  },
+  {
+    "case": "data-source/source-256-characters",
+    "about": "A 1.1 retrieval start whose data source id is 256 characters, the most a text holds."
+  },
+  {
+    "case": "data-source/source-257-characters",
+    "about": "A 1.1 retrieval start whose data source id is 257 characters."
+  },
+  {
+    "case": "data-source/source-under-1.0",
+    "about": "A sanning.agent/1 retrieval start that carries the data source id: a 1.0 record reads as it always did, and the field is not in its schema."
+  },
+  {
+    "case": "data-source/ended-source-under-1.0",
+    "about": "A sanning.agent/1 retrieval end that carries the data source id."
+  },
+  {
+    "case": "data-source/source-on-a-tool-call",
+    "about": "A 1.1 tool call start that carries a data source id: the field is a retrieval's only."
+  },
+  {
+    "case": "data-source/source-on-a-step-that-occurred",
+    "about": "A 1.1 step that occurred and carries a data source id."
+  },
+  {
+    "case": "data-source/source-hidden-on-a-tool-call",
+    "about": "A 1.1 tool call start whose context.hidden names a data source id: a tool call has no such field to hide."
+  },
+  {
+    "case": "data-source/pair-same-source",
+    "about": "A 1.1 retrieval end and its start name one data source."
+  },
+  {
+    "case": "data-source/pair-another-source",
+    "about": "A retrieval that started on one data source and ended naming another."
+  },
+  {
+    "case": "data-source/pair-source-differs-in-case",
+    "about": "The halves name the data source in two cases: the ids are compared as JCS bytes, so case counts."
+  },
+  {
+    "case": "data-source/start-whose-only-end-names-another-source",
+    "about": "The same pair read from the start: an end that names another data source is not this retrieval's end."
+  },
+  {
+    "case": "data-source/pair-end-hides-the-source",
+    "about": "The end hides the data source id, and its hash is the hash of the start's id."
+  },
+  {
+    "case": "data-source/pair-start-hides-the-source",
+    "about": "The start hides the data source id, and its hash is the hash of the end's id."
+  },
+  {
+    "case": "data-source/pair-end-hides-another-source",
+    "about": "The end hides a data source id whose hash is not the hash of the start's id."
+  },
+  {
+    "case": "data-source/pair-end-hides-the-raw-bytes",
+    "about": "The end hides SHA-256 of the id's own bytes, not of its JCS bytes (the quoted string): the hash commits to another value."
+  },
+  {
+    "case": "data-source/pair-end-names-no-source",
+    "about": "A 1.1 start that names the data source, and an end that does not: one half commits no value, so nothing is compared."
+  },
+  {
+    "case": "data-source/pair-both-hide-the-source",
+    "about": "Both halves hide the data source id, and the two hashes are the hash of one id."
+  },
+  {
+    "case": "data-source/pair-both-hide-another-source",
+    "about": "Both halves hide the data source id, and the two hashes are the hashes of two ids: two hashes compare as they are."
+  },
+  {
+    "case": "data-source/pair-source-not-encodable-against-its-replacement-form",
+    "about": "The start names the data source with a lone surrogate, which JCS cannot encode, and the end hides SHA-256 of the UTF-8 bytes of the quoted string with U+FFFD in its place: no hidden hash matches a value that commits to nothing."
+  },
+  {
+    "case": "data-source/pair-source-differs-in-normalisation",
+    "about": "The halves name the data source in two Unicode forms of one word, one precomposed and one with a combining accent: the ids are compared exactly, with no normalisation."
+  },
+  {
+    "case": "cross-version/end-1.1-start-1.0",
+    "about": "A 1.1 tool call end that names a sanning.agent/1 start: the two versions pair."
+  },
+  {
+    "case": "cross-version/end-1.0-start-1.1",
+    "about": "A sanning.agent/1 tool call end that names a 1.1 start."
+  },
+  {
+    "case": "cross-version/start-1.0-ended-by-1.1",
+    "about": "A sanning.agent/1 start, read with the 1.1 end that ends it."
+  },
+  {
+    "case": "cross-version/answer-1.1-request-1.0",
+    "about": "A 1.1 answer that names a sanning.agent/1 request: the two versions pair."
+  },
+  {
+    "case": "cross-version/answer-1.0-request-1.1",
+    "about": "A sanning.agent/1 answer that names a 1.1 request that names the tool."
+  },
+  {
+    "case": "cross-version/end-1.0-linked-start-rejected",
+    "about": "A sanning.agent/1 end of a 1.1 start that names a rejection: step 7k reads the start, whatever the end's version."
+  },
+  {
+    "case": "cross-version/linked-start-answer-1.0-approved",
+    "about": "A 1.1 start that names a sanning.agent/1 answer that approved: a 1.0 answer names no tool and no arguments, so nothing is compared."
+  },
+  {
+    "case": "cross-version/linked-start-answer-1.0-rejected",
+    "about": "A 1.1 start that names a sanning.agent/1 answer that rejected, and the call ran."
+  },
+  {
+    "case": "cross-version/retrieval-end-1.1-names-a-source-start-1.0",
+    "about": "A 1.1 retrieval end that names a data source, and the sanning.agent/1 start it names, which cannot: nothing is compared, and the two pair."
+  },
+  {
+    "case": "cross-version/end-1.1-refusal-1.0",
+    "about": "A 1.1 end that ran, beside a sanning.agent/1 rejection of its start: step 7h reads across versions."
   }
 ]

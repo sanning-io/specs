@@ -16,6 +16,7 @@ import {
   CLOSERS,
   COMMON_DEFS,
   EVENT_SCHEMA,
+  EVENT_SCHEMA_1_1,
   KINDS,
   OCCURRED,
   OPENER_OF,
@@ -30,6 +31,8 @@ import {
   revealableOf,
   tierOf,
   typeSchema,
+  VERSIONS,
+  versionDir,
 } from "./vocabulary.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -75,14 +78,17 @@ function runIdOf(type) {
  * a framework step produces, and the fixed object of 5.x for the records no step produces, every
  * member present and null where the record shows the adapter had no value.
  */
-function contentOf(type, metadata, scrubbed = false) {
-  const raw = rawContentOf(type, metadata);
+function contentOf(type, metadata, scrubbed = false, version = EVENT_SCHEMA) {
+  const raw = rawContentOf(type, metadata, version);
   return scrubbed ? scrub(raw) : raw;
 }
 
-function rawContentOf(type, metadata) {
+function rawContentOf(type, metadata, version) {
   const kind = kindOf(type);
   const side = type.split(".").pop();
+  // 1.1: a tool call start commits to the arguments as executed, parsed where the hook hands a string
+  // (agent-events.md section 5.4).
+  if (version === EVENT_SCHEMA_1_1 && type === "agent.tool_call.started") return sampleFor(type, "gen_ai.tool.call.arguments");
   switch (type) {
     case "agent.run_opened": {
       const a = metadata.authority ?? {};
@@ -170,6 +176,7 @@ function sampleFor(type, path) {
     "run.plumbing": true,
     "run.runner_event_id": OUTSIDE_OPENED,
     "run.handoff_event_id": EV["agent.handoff.received"],
+    "run.approval_event_id": EV["agent.approval.resolved"],
     "gen_ai.operation.name": OPERATION[kind],
     "gen_ai.agent.version": "2.3.0",
     "gen_ai.conversation.id": "thread-0001",
@@ -193,6 +200,7 @@ function sampleFor(type, path) {
     "gen_ai.tool.call.id": "call_0001",
     "gen_ai.tool.call.arguments": { currency: "EUR" },
     "gen_ai.tool.call.result": { rate: "3.50" },
+    "gen_ai.data_source.id": "kb-fee-schedules",
     "gen_ai.retrieval.query.text": "fee schedule",
     "gen_ai.retrieval.documents": [{ id: "doc-1", score: 0.82 }],
     "outcome.status": failedEnd || kind === "file" ? "failed" : "completed",
@@ -214,6 +222,7 @@ function sampleFor(type, path) {
     "approval.actor": "human",
     "approval.policy_hash": sha256Hex("policy: transfers over 100 need a human"),
     "approval.subject_event_id": EV["agent.tool_call.started"],
+    "approval.arguments_hash": jcsHash({ currency: "EUR" }),
     "approval.action": { tool: "transfer", amount: "120.00" },
     "approval.verdict": "edited",
     "approval.reviewer": { id: "reviewer-7" },
@@ -272,9 +281,9 @@ function fill(type, tree, all, prefix = "", out = {}) {
 const SCOPE = { name: "@sanning/anchor-langchain", version: "1.0.0", schema_url: OTEL_SCHEMA_URL };
 
 /** A conformant record of `type`: every field (`all`) or only the required ones. */
-export function recordOf(type, { all = false, mode = "private" } = {}) {
+export function recordOf(type, { all = false, mode = "private", version = EVENT_SCHEMA } = {}) {
   const kind = kindOf(type);
-  const metadata = fill(type, metadataFor(type), all);
+  const metadata = fill(type, metadataFor(type, version), all);
   // The capture list is read only on the invocation's first record.
   if (metadata.run.seq !== 0) delete metadata.capture;
   if (!all && CLOSERS.includes(type) && type.endsWith(".ended")) metadata.outcome = { status: "completed" };
@@ -283,14 +292,19 @@ export function recordOf(type, { all = false, mode = "private" } = {}) {
   }
   if (!all && type === "agent.file") metadata.outcome = { status: "completed" };
   if (!all && type === "agent.approval.resolved") metadata.approval.verdict = "approved";
+  // 1.1: an answer that allows an action names the tool (agent-events.md section 5.6).
+  if (!all && type === "agent.approval.resolved" && version === EVENT_SCHEMA_1_1) {
+    metadata.gen_ai = { tool: { name: sampleFor(type, "gen_ai.tool.name") } };
+  }
 
   // Fresh for each record in an SDK; derived from the type here so the suite is reproducible.
-  const context = { data_mode: mode, salt: sha256Hex(`salt/${type}/${all}`).slice(0, 32) };
+  const saltLabel = version === EVENT_SCHEMA ? `salt/${type}/${all}` : `salt/${version}/${type}/${all}`;
+  const context = { data_mode: mode, salt: sha256Hex(saltLabel).slice(0, 32) };
   if (all) {
     context.case_id = "case-0001";
     context.chain_key = "chain-quote-agent";
     if (SCRUBBABLE.has(type)) context.content_scrubbed = true;
-    const revealable = revealableOf(type);
+    const revealable = revealableOf(type, version);
     if (revealable.length > 0) context.revealed = revealable;
     if (kind === "handoff") {
       context.in_reply_to = sha256Hex("previous message");
@@ -310,7 +324,7 @@ export function recordOf(type, { all = false, mode = "private" } = {}) {
     if (all) event.message_bytes_hash = sha256Hex(JSON.stringify(MESSAGE));
     if (type === "agent.handoff.received") event.outcome = "accepted";
   } else {
-    const bytes = fileBytesOf(type, metadata) ?? jcs(contentOf(type, metadata, context.content_scrubbed === true));
+    const bytes = fileBytesOf(type, metadata) ?? jcs(contentOf(type, metadata, context.content_scrubbed === true, version));
     event = { content_hash: sha256Hex(Buffer.from(bytes, "utf8")) };
     if (all) {
       event.content_length = Buffer.byteLength(bytes, "utf8");
@@ -328,7 +342,7 @@ export function recordOf(type, { all = false, mode = "private" } = {}) {
     event,
     context,
     metadata,
-    extras: { event_schema: EVENT_SCHEMA },
+    extras: { event_schema: version },
   };
 }
 
@@ -370,7 +384,7 @@ function contentFile(record) {
   if (kindOf(type) === "handoff") return { "message.json": pretty(MESSAGE) };
   const bytes = fileBytesOf(type, record.metadata);
   if (bytes !== undefined) return { "content.bin": bytes };
-  return { "content.json": pretty(contentOf(type, record.metadata, record.context.content_scrubbed === true)) };
+  return { "content.json": pretty(contentOf(type, record.metadata, record.context.content_scrubbed === true, record.extras.event_schema)) };
 }
 
 // Every type valid, with only the required fields and with every field.
@@ -551,7 +565,7 @@ for (const type of AGENT_TYPES) {
     return x;
   };
   add("event-schema", "unknown-major", "sanning.agent/2, a version this reader does not know: incomplete, never verified.", wrap(v("sanning.agent/2")), { valid: false, verdict: "incomplete", reason: "event_schema_unknown", at: "/extras/event_schema", findings: [] });
-  add("event-schema", "unknown-minor", "sanning.agent/1.1, a later minor this reader does not know: incomplete, never verified.", wrap(v("sanning.agent/1.1")), { valid: false, verdict: "incomplete", reason: "event_schema_unknown", at: "/extras/event_schema", findings: [] });
+  add("event-schema", "unknown-minor", "sanning.agent/1.2, a later minor this reader does not know: incomplete, never verified.", wrap(v("sanning.agent/1.2")), { valid: false, verdict: "incomplete", reason: "event_schema_unknown", at: "/extras/event_schema", findings: [] });
   add("event-schema", "missing", "An agent record with no extras.event_schema.", wrap(v(undefined)), failed("event_schema_missing", "/extras/event_schema"));
   const invalid = [
     ["major-zero", "sanning.agent/0", "Major 0 is not a version: majors start at 1."],
@@ -571,9 +585,10 @@ for (const type of AGENT_TYPES) {
     x.event_type = "agent.memory.read";
     return x;
   };
-  add("event-schema", "unknown-minor-new-type", "agent.memory.read under sanning.agent/1.1: a type a later minor adds reads incomplete, never failed, because the version is read before the type.", wrap(newType("sanning.agent/1.1")), unknownVersion);
+  add("event-schema", "unknown-minor-new-type", "agent.memory.read under sanning.agent/1.2: a type a later minor adds reads incomplete, never failed, because the version is read before the type.", wrap(newType("sanning.agent/1.2")), unknownVersion);
   add("event-schema", "unknown-major-new-type", "agent.memory.read under sanning.agent/2: an unknown major reads incomplete whatever its type.", wrap(newType("sanning.agent/2")), unknownVersion);
   add("event-schema", "unknown-type-known-version", "agent.memory.read under sanning.agent/1, a version this reader knows: the type is outside that version's set.", wrap(newType(EVENT_SCHEMA)), failed("event_type_not_in_set", "/event_type"));
+  add("event-schema", "unknown-type-known-minor", "agent.memory.read under sanning.agent/1.1, a version this reader knows: 1.1 adds fields and no type, so the type is outside its set.", wrap(newType(EVENT_SCHEMA_1_1)), failed("event_type_not_in_set", "/event_type"));
 }
 
 // The data modes: one record, three modes, one reading.
@@ -596,7 +611,7 @@ function sentOf(record) {
     return Object.keys(out).length > 0 ? out : undefined;
   };
   const sent = { record: walk(record, "") };
-  if (mode === "full") sent.content = contentOf(type, record.metadata, record.context.content_scrubbed === true);
+  if (mode === "full") sent.content = contentOf(type, record.metadata, record.context.content_scrubbed === true, record.extras.event_schema);
   return sent;
 }
 
@@ -1618,6 +1633,465 @@ for (const mode of ["standard", "full"]) {
   add("pairing", "end-names-a-step-occurred", "A step end names an agent.step.occurred as its start: a step that occurred begins nothing.", wrap(recordOf("agent.step.ended")), pairFailed("pair_type_mismatch"), [asStart]);
 }
 
+// --- sanning.agent/1.1 ----------------------------------------------------------------------------
+//
+// The link from a tool call start to the answer that let it run (agent-events.md sections 5.4 and
+// 5.6, and section 10, step 7k).
+
+const V11 = EVENT_SCHEMA_1_1;
+const r11 = (type, opts = {}) => recordOf(type, { ...opts, version: V11 });
+
+// Every type valid under 1.1, with only its required fields and with every field.
+for (const type of AGENT_TYPES) {
+  const min = r11(type);
+  add("valid", `${type}-1.1-required-only`, `An ${type} record under sanning.agent/1.1 with only its required fields.`, wrap(min), verified(), undefined, undefined, contentFile(min));
+  const max = r11(type, { all: true });
+  add("valid", `${type}-1.1-every-field`, `An ${type} record under sanning.agent/1.1 with every field it can carry, revealed fields listed.`, wrap(max), verified(stepSixFindings(max)), undefined, undefined, contentFile(max));
+}
+
+// What Sanning receives for the fields 1.1 adds: the link in every mode, the tool name from
+// standard, the arguments hash only in full.
+{
+  const linked = r11("agent.tool_call.started", { all: true, mode: "private" });
+  add("data-mode", "private-1.1-linked-start", "A 1.1 tool call start that names its answer, in private mode: the link is an id, so Sanning receives it.", wrap(linked), verified(stepSixFindings(linked)), undefined, sentOf(linked));
+  for (const mode of ["private", "standard"]) {
+    const r = r11("agent.retrieval.started", { all: true, mode });
+    add("data-mode", `${mode}-1.1-retrieval`, `A 1.1 retrieval start that names its data source, in ${mode} mode: the data source id is a name, so it reaches Sanning from standard.`, wrap(r), verified(stepSixFindings(r)), undefined, sentOf(r));
+  }
+  for (const mode of MODES) {
+    const r = r11("agent.approval.resolved", { all: true, mode });
+    add("data-mode", `${mode}-1.1-answer`, `A 1.1 answer that allows an action, in ${mode} mode: the tool name reaches Sanning from standard, the arguments hash only in full.`, wrap(r), verified(stepSixFindings(r)), undefined, sentOf(r));
+  }
+}
+
+// The scenario most 7k cases share, in one invocation: an answer at run.seq 5 that allowed
+// refund_claim with ARGS, the tool call start at 6 that names it, and the end at 7.
+const LINK = {
+  ARGS: { amount: 5000, claim: "c-1" },
+  TOOL: "refund_claim",
+  ANSWER: eid("event/link/answer"),
+  START: eid("event/link/start"),
+  END: eid("event/link/end"),
+  CALL_RUN: eid("run/link/tool_call"),
+  PAUSED: eid("event/link/paused-step"),
+  REQUEST: eid("event/link/request"),
+};
+const ALLOWING = new Set(["approved", "edited"]);
+
+/** An answer in this invocation. One that allows an action names the tool and hashes the arguments. */
+function linkAnswer({ verdict = "approved", tool = LINK.TOOL, args = LINK.ARGS, hash = true, hide = false, version = V11, key = KEY_A, eventId = LINK.ANSWER, subject = LINK.PAUSED, change = () => {} } = {}) {
+  const r = recordOf("agent.approval.resolved", { version });
+  delete r.metadata.gen_ai;
+  r.metadata.run.run_id = eid("run/link/approval");
+  r.metadata.run.started_event_id = LINK.REQUEST;
+  r.metadata.run.seq = 5;
+  r.metadata.run.prev_event_id = eid("event/link/previous");
+  r.metadata.approval.verdict = verdict;
+  r.metadata.approval.subject_event_id = subject;
+  if (version === V11 && ALLOWING.has(verdict)) {
+    if (hide) r.context.hidden = { "gen_ai.tool.name": jcsHash(tool) };
+    else r.metadata.gen_ai = { tool: { name: tool } };
+    if (hash) r.metadata.approval.arguments_hash = jcsHash(args);
+  }
+  change(r);
+  r.event.content_hash = jcsHash(contentOf("agent.approval.resolved", r.metadata));
+  return wrap(r, { key, eventId });
+}
+
+/** A tool call start whose content is the arguments as executed. `link: null` names no answer. */
+function linkStart({ tool = LINK.TOOL, args = LINK.ARGS, link = LINK.ANSWER, hide = false, version = V11, key = KEY_A, eventId = LINK.START, change = () => {} } = {}) {
+  const r = recordOf("agent.tool_call.started", { version });
+  r.metadata.run.run_id = LINK.CALL_RUN;
+  r.metadata.run.prev_event_id = LINK.ANSWER;
+  if (link !== null) r.metadata.run.approval_event_id = link;
+  if (hide) r.context.hidden = { "gen_ai.tool.name": jcsHash(tool) };
+  else setPath(r.metadata, "gen_ai.tool.name", tool);
+  r.event.content_hash = jcsHash(args);
+  change(r);
+  return wrap(r, { key, eventId });
+}
+
+function linkEnd({ status = "completed", tool = LINK.TOOL, start = LINK.START, version = V11, key = KEY_A, eventId = LINK.END, change = () => {} } = {}) {
+  const r = recordOf("agent.tool_call.ended", { version });
+  r.metadata.run.run_id = LINK.CALL_RUN;
+  r.metadata.run.started_event_id = start;
+  r.metadata.run.prev_event_id = LINK.START;
+  r.metadata.outcome.status = status;
+  setPath(r.metadata, "gen_ai.tool.name", tool);
+  change(r);
+  return wrap(r, { key, eventId });
+}
+
+/** A second run of a call: its own start and end, at run.seq 8 and 9, under its own run id. */
+function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, label = "second", startHeld = true, change = () => {} } = {}) {
+  const run = eid(`run/link/${label}`);
+  const startId = eid(`event/link/${label}/start`);
+  const place = (seq) => (r) => {
+    r.metadata.run.run_id = run;
+    r.metadata.run.seq = seq;
+    change(r);
+  };
+  const s = linkStart({ link, key, eventId: startId, change: place(8) });
+  const e = linkEnd({ status, key, start: startId, eventId: eid(`event/link/${label}/end`), change: place(9) });
+  return startHeld ? [s, e] : [e];
+}
+
+// The fields 1.1 adds, on their own.
+{
+  const g = "approval-link";
+  add(g, "start-names-its-answer", "A 1.1 tool call start that names the answer that let it run, and the tool, read on its own.", linkStart(), verified());
+  add(g, "start-names-its-answer-tool-hidden", "A 1.1 tool call start that names its answer, with the tool name hidden: in clear or hidden, the tool is named.", linkStart({ hide: true }), verified());
+  add(g, "start-link-without-tool-name", "A 1.1 tool call start that names its answer and not the tool: a linked start names the tool, in clear or hidden.", linkStart({ change: (r) => delete r.metadata.gen_ai.tool.name }), failed("missing_field", "/metadata/gen_ai/tool/name"));
+  add(g, "start-link-hidden-other-field-no-tool-name", "A 1.1 tool call start that names its answer, hides another field and not the tool name: only a hidden tool name names the tool.", linkStart({ change: (r) => {
+    delete r.metadata.gen_ai.tool.name;
+    r.context.hidden = { "run.name": jcsHash("planner") };
+  } }), failed("missing_field", "/metadata/gen_ai/tool/name"));
+  add(g, "start-link-not-an-event-id", "A 1.1 tool call start whose link is not an event_id.", linkStart({ link: "answer-1" }), failed("bad_value", "/metadata/run/approval_event_id"));
+  add(g, "start-link-null", "A 1.1 tool call start whose link is null: a start that no answer let run carries no link.", linkStart({ link: null, change: (r) => (r.metadata.run.approval_event_id = null) }), failed("bad_value", "/metadata/run/approval_event_id"));
+  add(g, "start-link-under-1.0", "A sanning.agent/1 tool call start that carries the 1.1 link: a 1.0 record reads as it always did, and the field is not in its schema.", linkStart({ version: EVENT_SCHEMA }), failed("unknown_field", "/metadata/run/approval_event_id"));
+  add(g, "end-carries-a-link", "A 1.1 tool call end that carries the link: the link is on the start.", linkEnd({ change: (r) => (r.metadata.run.approval_event_id = LINK.ANSWER) }), failed("unknown_field", "/metadata/run/approval_event_id"));
+
+  add(g, "answer-approved-names-tool-and-arguments", "A 1.1 answer that approved, naming the tool and the arguments' hash.", linkAnswer(), verified());
+  add(g, "answer-approved-tool-hidden", "A 1.1 answer that approved, with the tool name hidden.", linkAnswer({ hide: true }), verified());
+  add(g, "answer-approved-without-tool-name", "A 1.1 answer that approved and does not name the tool: an answer that allows an action names it, in clear or hidden.", linkAnswer({ change: (r) => delete r.metadata.gen_ai }), failed("missing_field", "/metadata/gen_ai/tool/name"));
+  add(g, "answer-edited-without-tool-name", "A 1.1 answer that edited the action and does not name the tool.", linkAnswer({ verdict: "edited", change: (r) => delete r.metadata.gen_ai }), failed("missing_field", "/metadata/gen_ai/tool/name"));
+  add(g, "answer-rejected-without-tool-name", "A 1.1 answer that rejected: it allows nothing, so it need not name the tool.", linkAnswer({ verdict: "rejected" }), verified());
+  add(g, "answer-responded-without-tool-name", "A 1.1 answer that responded: it allows nothing, so it need not name the tool.", linkAnswer({ verdict: "responded" }), verified());
+  add(g, "answer-without-arguments-hash", "A 1.1 answer that approved and names the tool with no arguments hash, as for arguments with no JCS bytes.", linkAnswer({ hash: false }), verified());
+  add(g, "answer-tool-name-control-character", "A 1.1 answer whose tool name holds a newline.", linkAnswer({ tool: "refund_claim\nnote" }), failed("bad_value", "/metadata/gen_ai/tool/name"));
+  add(g, "answer-arguments-hash-upper-case", "A 1.1 answer whose arguments hash is in upper-case hex: a sha256 is 64 lowercase hex characters.", linkAnswer({ change: (r) => (r.metadata.approval.arguments_hash = r.metadata.approval.arguments_hash.toUpperCase()) }), failed("bad_value", "/metadata/approval/arguments_hash"));
+  add(g, "answer-arguments-hash-not-a-hash", "A 1.1 answer whose arguments hash is the arguments themselves.", linkAnswer({ change: (r) => (r.metadata.approval.arguments_hash = LINK.ARGS) }), failed("bad_value", "/metadata/approval/arguments_hash"));
+  add(g, "answer-tool-unknown-member", "A 1.1 answer with an unknown member beside the tool name.", linkAnswer({ change: (r) => (r.metadata.gen_ai.tool.zz_unknown = true) }), failed("unknown_field", "/metadata/gen_ai/tool/zz_unknown"));
+  add(g, "answer-tool-name-under-1.0", "A sanning.agent/1 answer that names the tool: a 1.0 record reads as it always did, and the field is not in its schema.", linkAnswer({ version: EVENT_SCHEMA, change: (r) => (r.metadata.gen_ai = { tool: { name: LINK.TOOL } }) }), failed("unknown_field", "/metadata/gen_ai/tool"));
+  add(g, "answer-arguments-hash-under-1.0", "A sanning.agent/1 answer with an arguments hash: not in the 1.0 schema.", linkAnswer({ version: EVENT_SCHEMA, change: (r) => (r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS)) }), failed("unknown_field", "/metadata/approval/arguments_hash"));
+
+  const request = (change) => {
+    const r = r11("agent.approval.requested");
+    change(r);
+    return wrap(r);
+  };
+  add(g, "request-names-tool-and-arguments", "A 1.1 request that names the tool and the arguments' hash, both optional.", request((r) => {
+    r.metadata.gen_ai = { tool: { name: LINK.TOOL } };
+    r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS);
+  }), verified());
+  add(g, "request-arguments-hash-not-a-hash", "A 1.1 request whose arguments hash is 63 hex characters.", request((r) => (r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS).slice(1))), failed("bad_value", "/metadata/approval/arguments_hash"));
+  add(g, "request-tool-name-hidden", "A 1.1 request with the tool name hidden.", request((r) => (r.context.hidden = { "gen_ai.tool.name": jcsHash(LINK.TOOL) })), verified());
+  add(g, "request-arguments-hash-under-1.0", "A sanning.agent/1 request with an arguments hash: not in the 1.0 schema.", wrap((() => {
+    const r = recordOf("agent.approval.requested");
+    r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS);
+    return r;
+  })()), failed("unknown_field", "/metadata/approval/arguments_hash"));
+
+  // An edited answer names the edit's tool, which is not the request's: the tool name is not one of
+  // the fields an approval's halves compare.
+  const req = recordOf("agent.approval.requested", { version: V11 });
+  req.metadata.gen_ai = { tool: { name: "refund_claim" } };
+  req.metadata.approval.subject_event_id = LINK.PAUSED;
+  req.metadata.run.run_id = eid("run/link/approval");
+  const editedAnswer = linkAnswer({ verdict: "edited", tool: "pay_claim", args: { amount: 4000, claim: "c-1" } });
+  add(g, "edited-answer-names-another-tool-than-its-request", "A 1.1 request for refund_claim answered edited to pay_claim: the halves pair, because an approval's halves do not compare the tool name.", editedAnswer, verified(), [wrap(req, { eventId: LINK.REQUEST })]);
+  const reqHash = recordOf("agent.approval.requested", { version: V11 });
+  reqHash.metadata.gen_ai = { tool: { name: "refund_claim" } };
+  reqHash.metadata.approval.arguments_hash = jcsHash(LINK.ARGS);
+  reqHash.metadata.approval.subject_event_id = LINK.PAUSED;
+  reqHash.metadata.run.run_id = eid("run/link/approval");
+  add(g, "edited-answer-carries-another-arguments-hash-than-its-request", "A 1.1 request for these arguments answered edited with other arguments: the halves pair, because an approval's halves do not compare the arguments hash.", linkAnswer({ verdict: "edited", args: { amount: 4000, claim: "c-1" } }), verified(), [wrap(reqHash, { eventId: LINK.REQUEST })]);
+
+  // Step 5 in its order: the tool-name rule comes after the capture rule.
+  add("precedence", "capture-before-tool-name", "A 1.1 answer that approved, names no tool, and carries a cannot-capture list off the first record: capture_not_at_head is read first.", linkAnswer({ change: (r) => {
+    delete r.metadata.gen_ai;
+    r.metadata.capture = { not_captured: ["agent.retrieval.started"] };
+  } }), failed("capture_not_at_head", "/metadata/capture"));
+}
+
+// Step 7k: each reading.
+{
+  const g = "approval-link";
+  const OTHER_ARGS = { amount: 50000, claim: "c-1" };
+  const run = (name, about, subject, findings, held) => add(g, name, about, subject, verified(findings), held);
+
+  run("ran-as-approved", "The start names an answer that approved refund_claim with these arguments, and the call ran so: no finding.", linkEnd(), [], [linkStart(), linkAnswer()]);
+  run("ran-as-edited", "The start names an answer that edited the call, and the call ran with the edit: no finding.", linkEnd(), [], [linkStart({ args: OTHER_ARGS }), linkAnswer({ verdict: "edited", args: OTHER_ARGS })]);
+  run("ran-after-rejected", "The start names an answer that rejected, and the call ran.", linkEnd(), ["ran_after_refusal"], [linkStart(), linkAnswer({ verdict: "rejected" })]);
+  run("refusal-names-another-tool", "The start names a rejection that names another tool: a refusal allows no action, so 7k compares no name with it.", linkEnd(), ["ran_after_refusal"], [linkStart(), linkAnswer({ verdict: "rejected", change: (r) => (r.metadata.gen_ai = { tool: { name: "pay_claim" } }) })]);
+  run("failed-after-responded", "The start names an answer that responded, and the call ended failed: failed is a run.", linkEnd({ status: "failed" }), ["ran_after_refusal"], [linkStart(), linkAnswer({ verdict: "responded" })]);
+  run("ran-another-tool", "The answer approved refund_claim, and the start that names it ran pay_claim with the same arguments.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved"], [linkStart({ tool: "pay_claim" }), linkAnswer()]);
+  run("ran-other-arguments", "The answer approved these arguments, and the start that names it ran other arguments: its content hash is not the answer's arguments hash.", linkEnd(), ["ran_other_than_approved"], [linkStart({ args: OTHER_ARGS }), linkAnswer()]);
+  run("ran-another-tool-with-other-arguments", "The tool and the arguments both differ from what the answer approved: one finding.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved"], [linkStart({ tool: "pay_claim", args: OTHER_ARGS }), linkAnswer()]);
+  run("edited-ran-as-requested", "The answer edited the arguments, and the call ran with the arguments the request held: not what the edit allowed.", linkEnd(), ["ran_other_than_approved"], [linkStart(), linkAnswer({ verdict: "edited", args: OTHER_ARGS })]);
+  run("answer-hides-the-tool-name", "The answer hides the tool name, and its hash is the hash of the name the start ran: the names agree.", linkEnd(), [], [linkStart(), linkAnswer({ hide: true })]);
+  run("answer-hides-another-tool-name", "The answer hides the tool name, and its hash is not the hash of the name the start ran.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved"], [linkStart({ tool: "pay_claim" }), linkAnswer({ hide: true })]);
+  run("start-hides-the-tool-name", "The start hides the tool name, and its hash is the hash of the name the answer allowed: the names agree.", linkEnd(), [], [linkStart({ hide: true }), linkAnswer()]);
+  run("start-hides-another-tool-name", "The start hides the tool name, and its hash is not the hash of the name the answer allowed.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved"], [linkStart({ tool: "pay_claim", hide: true }), linkAnswer()]);
+
+  // An answer with no arguments hash: the arguments have no JCS bytes (agent-events.md section 6),
+  // so the start's content is as version 1.0 gives it, and 7k compares the tool names only.
+  const noBytes = { input: "{\"to_account\": 1912345678901234567, \"amount\": 5000}", tool_call_id: "call_0001" };
+  run("no-arguments-hash-names-agree", "The arguments hold an integer past 2^53 - 1, which JCS cannot encode: the answer carries no arguments hash, the start commits to the hook's object as in version 1.0, and only the names are compared, which agree.", linkEnd(), [], [linkStart({ args: noBytes }), linkAnswer({ hash: false })]);
+  run("no-arguments-hash-names-differ", "The same answer with no arguments hash, and the start ran another tool: the names are compared, and differ.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved"], [linkStart({ tool: "pay_claim", args: noBytes }), linkAnswer({ hash: false })]);
+
+  // Where 7k does not read.
+  run("answer-not-held", "The start names an answer the verifier does not hold: no finding, as in step 7h.", linkEnd({ tool: "pay_claim" }), [], [linkStart({ tool: "pay_claim" })]);
+  run("answer-under-another-key", "The only record under the answer's event_id is a rejection another key signed: it is not this agent's answer.", linkEnd(), [], [linkStart(), linkAnswer({ verdict: "rejected", key: KEY_B })]);
+  run("answer-that-fails", "The only record under the answer's event_id is a rejection that does not itself verify: it answers nothing.", linkEnd(), [], [linkStart(), linkAnswer({ verdict: "rejected", change: (r) => (r.metadata.zz_unknown = true) })]);
+  run("skipped-end", "The start names a rejection, and the call ended skipped: it did not run.", linkEnd({ status: "skipped" }), [], [linkStart(), linkAnswer({ verdict: "rejected" })]);
+  run("interrupted-end", "The start names a rejection, and the call ended interrupted: it stopped at an interrupt.", linkEnd({ status: "interrupted" }), [], [linkStart(), linkAnswer({ verdict: "rejected" })]);
+  run("start-under-1.0-names-no-answer", "A sanning.agent/1 start, which carries no link, beside an answer that approved another tool: 7k reads only a start that names its answer.", linkEnd(), [], [linkStart({ version: EVENT_SCHEMA, link: null }), linkAnswer({ tool: "pay_claim" })]);
+  run("answer-about-the-start-not-named-by-it", "A 1.1 start that names no answer, beside an answer that approved another tool and whose subject is this start: 7k reads the start's link, never an answer's subject.", linkEnd(), [], [linkStart({ link: null }), linkAnswer({ tool: "pay_claim", subject: LINK.START })]);
+  run("read-from-the-start", "The start that names a rejection, read with its completed end: the finding is on the end, not the start.", linkStart(), [], [linkEnd(), linkAnswer({ verdict: "rejected" })]);
+  const anotherCall = linkStart({ change: (r) => (r.metadata.run.run_id = eid("run/link/another-call")) });
+  add(g, "start-of-another-call", "The end's only candidate start is another tool call's, and it names a rejection: it is not this end's start (step 7a), so step 7k reads nothing.", linkEnd(), pairFailed("pair_run_mismatch"), [anotherCall, linkAnswer({ verdict: "rejected" })]);
+  run("two-runs-name-a-request", "Two starts whose links name a held request, not an answer, and both ran: a link names an answer, so nothing is read.", linkEnd(), [], [linkStart({ link: LINK.REQUEST }), ...secondRun({ link: LINK.REQUEST }), wrap(recordOf("agent.approval.requested", { version: V11 }), { eventId: LINK.REQUEST })]);
+
+  // 7k and 7h on one end, and 7k's place in step order.
+  run("refusal-named-by-subject-and-by-link", "The start names a rejection whose subject is this start too: step 7h and step 7k both read it, and the finding is made once.", linkEnd(), ["ran_after_refusal"], [linkStart(), linkAnswer({ verdict: "rejected", subject: LINK.START })]);
+  const opened = recordOf("agent.run_opened", { version: V11 });
+  run("refusal-after-a-gap-in-step-order", "A linked call that ran after a rejection, with a gap before its end: the findings in step order, 7i, then 7k.", linkEnd(), ["seq_gap", "ran_after_refusal"], [linkStart({ change: (r) => (r.metadata.run.seq = 3) }), linkAnswer({ verdict: "rejected" }), wrap(opened)]);
+
+  // ran_more_than_once.
+  run("ran-twice", "Two starts name one answer, and both calls ran: the answer let one call run, and two did.", linkEnd(), ["ran_more_than_once"], [linkStart(), linkAnswer(), ...secondRun()]);
+  run("retried-after-a-failure", "The first call under the answer ended failed, and a retry with its own start ran: every end that ran counts, a retry included.", linkEnd(), ["ran_more_than_once"], [linkStart(), linkAnswer(), ...secondRun({ status: "failed" })]);
+  run("failed-before-a-retry", "The same retry read from the end that failed: it ran too.", linkEnd({ status: "failed" }), ["ran_more_than_once"], [linkStart(), linkAnswer(), ...secondRun()]);
+  run("second-end-skipped", "A second start names the answer and ended skipped: it did not run.", linkEnd(), [], [linkStart(), linkAnswer(), ...secondRun({ status: "skipped" })]);
+  run("second-end-interrupted", "A second start names the answer and ended interrupted.", linkEnd(), [], [linkStart(), linkAnswer(), ...secondRun({ status: "interrupted" })]);
+  run("second-start-not-held", "A second end that ran is held, and its start is not: nothing shows which answer it ran under.", linkEnd(), [], [linkStart(), linkAnswer(), ...secondRun({ startHeld: false })]);
+  run("second-run-under-another-key", "Another key's start and end name this answer's event_id: not this agent's run.", linkEnd(), [], [linkStart(), linkAnswer(), ...secondRun({ key: KEY_B })]);
+  run("second-run-in-another-invocation", "A second start under this key names the same answer from another invocation, and ran: a run under one answer counts from any invocation.", linkEnd(), ["ran_more_than_once"], [linkStart(), linkAnswer(), ...secondRun({ change: (r) => {
+    r.metadata.run.root_run_id = eid("run/link/another-invocation");
+    r.metadata.run.parent_run_id = eid("run/link/another-invocation");
+  } })]);
+  const secondEnd = linkEnd({ eventId: eid("event/link/second-end-of-one-start"), change: (r) => (r.metadata.run.seq = 8) });
+  run("one-start-ended-twice", "One start that names the answer, and two ends of it that ran: two ends of one start are step 7b's ended_more_than_once, on the start, not a second run.", linkEnd(), [], [linkStart(), linkAnswer(), secondEnd]);
+  run("ran-twice-after-rejected", "Two starts name one rejection, and both ran.", linkEnd(), ["ran_after_refusal", "ran_more_than_once"], [linkStart(), linkAnswer({ verdict: "rejected" }), ...secondRun()]);
+  run("ran-twice-another-tool", "Two starts name one approval of refund_claim, and both ran pay_claim: the findings in their order.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved", "ran_more_than_once"], [linkStart({ tool: "pay_claim" }), linkAnswer(), ...secondRun()]);
+
+  // The comparisons read the start the end names, under this key, and a key compares as a key.
+  const upper = KEY_A.toUpperCase();
+  run("start-under-another-key-same-event-id", "A start under another key has the event_id the end names and names this key's rejection: it is not the end's start (7a), so the end reads start_absent and seq_gap and 7k reads nothing.", linkEnd(), ["start_absent", "seq_gap"], [linkStart({ key: KEY_B }), linkAnswer({ verdict: "rejected" })]);
+  run("ran-after-rejected-answer-key-in-upper-case", "The rejection's envelope key is in upper case: a key compares as a key.", linkEnd(), ["ran_after_refusal"], [linkStart(), linkAnswer({ verdict: "rejected", key: upper })]);
+  run("ran-after-rejected-start-key-in-upper-case", "The start's envelope key is in upper case, read from its end.", linkEnd(), ["ran_after_refusal"], [linkStart({ key: upper }), linkAnswer({ verdict: "rejected" })]);
+  run("ran-twice-second-run-key-in-upper-case", "The second run's envelope keys are in upper case: it is this key's run.", linkEnd(), ["ran_more_than_once"], [linkStart(), linkAnswer(), ...secondRun({ key: upper })]);
+
+  // The tool that ran is the start's, and a name compares where both sides commit one.
+  run("end-names-no-tool", "The end names no tool, and the start ran delete_everything under an approval of refund_claim: the tool that ran is the start's.", linkEnd({ change: (r) => delete r.metadata.gen_ai.tool.name }), ["ran_other_than_approved"], [linkStart({ tool: "delete_everything" }), linkAnswer()]);
+  run("edited-ran-another-tool-same-arguments", "The answer edited the call to issue_credit with these arguments, and refund_claim ran with the same arguments: the names are compared for an edit too.", linkEnd(), ["ran_other_than_approved"], [linkStart(), linkAnswer({ verdict: "edited", tool: "issue_credit" })]);
+  run("answer-names-a-tool-with-no-jcs-bytes", "The answer names a tool whose name holds a lone surrogate, which JCS cannot encode, and refund_claim ran: a name with no JCS bytes commits to nothing, so it is not the name that ran.", linkEnd(), ["ran_other_than_approved"], [linkStart(), linkAnswer({ tool: "refund_\ud800claim" })]);
+
+  // A second end counts only when it verifies and its start grades clean against it (7a).
+  const [badEndStart, badEnd] = secondRun();
+  badEnd.record.metadata.zz_unknown = true;
+  run("second-end-does-not-verify", "A second start names the answer, and its end carries an unknown member: it does not verify, so it counts as no run.", linkEnd(), [], [linkStart(), linkAnswer(), badEndStart, badEnd]);
+  const [otherCallStart, otherCallEnd] = secondRun();
+  otherCallEnd.record.metadata.gen_ai.tool.call.id = "call_0002";
+  run("second-end-names-another-call-than-its-start", "A second start names the answer, and its end carries another call id than the start: the end's start does not grade clean (7a), so it counts as no run.", linkEnd(), [], [linkStart(), linkAnswer(), otherCallStart, otherCallEnd]);
+}
+
+// Readings shaped on real framework runs, read by step 7k.
+{
+  const g = "approval-link";
+  const run4 = (group, name, about, subject, findings, held) => add(group, name, about, subject, verified(findings), held);
+  const CONV = "thread-rt";
+  /** A record of one invocation, at a position, in one conversation. */
+  const placeIn = (label, seq, runId) => (r) => {
+    r.metadata.run.root_run_id = eid(`run/rt/${label}`);
+    r.metadata.run.parent_run_id = eid(`run/rt/${label}`);
+    if (runId !== undefined) r.metadata.run.run_id = runId;
+    r.metadata.run.seq = seq;
+    r.metadata.run.prev_event_id = eid(`event/rt/${label}/before-${seq}`);
+    r.metadata.gen_ai = { ...(r.metadata.gen_ai ?? {}), conversation: { id: CONV } };
+  };
+  const request = (label, eventId, { tool, args, subject }) => {
+    const r = recordOf("agent.approval.requested", { version: V11 });
+    placeIn(label, 3, eid(`run/rt/${label}/approval`))(r);
+    r.metadata.approval.subject_event_id = subject;
+    r.metadata.gen_ai.tool = { name: tool };
+    r.metadata.approval.arguments_hash = jcsHash(args);
+    return wrap(r, { eventId });
+  };
+  /** An answer in a resumed invocation, the call it let run, and its end, under one call id. */
+  const resumed = (label, { verdict, requestId, subject, allowedTool, allowedArgs, ranTool, ranArgs, callId, status = "completed" }) => {
+    const answerId = eid(`event/rt/${label}/answer`);
+    const startId = eid(`event/rt/${label}/start`);
+    const callRun = eid(`run/rt/${label}/call`);
+    const a = linkAnswer({
+      verdict,
+      tool: allowedTool,
+      args: allowedArgs,
+      eventId: answerId,
+      subject,
+      change: (r) => {
+        placeIn(label, 1, eid(`run/rt/${label}/approval`))(r);
+        r.metadata.run.started_event_id = requestId;
+      },
+    });
+    const withCall = (seq) => (r) => {
+      placeIn(label, seq, callRun)(r);
+      r.metadata.gen_ai.tool.call.id = callId;
+    };
+    const s = linkStart({ tool: ranTool, args: ranArgs, link: answerId, eventId: startId, change: withCall(2) });
+    const e = linkEnd({ tool: ranTool, start: startId, status, eventId: eid(`event/rt/${label}/end`), change: withCall(3) });
+    return { a, s, e };
+  };
+  const ARGS = { amount: 5000, claim: "c-1" };
+
+  // A checkpoint changed between the pause and the resume: the call keeps its id and arguments and
+  // names another tool.
+  {
+    const paused = eid("event/rt/s4/paused-step");
+    const req = request("s4-pause", eid("event/rt/s4/request"), { tool: "refund_claim", args: ARGS, subject: paused });
+    const { a, s, e } = resumed("s4-resume", { verdict: "approved", requestId: req.event_id, subject: paused, allowedTool: "refund_claim", allowedArgs: ARGS, ranTool: "pay_claim", ranArgs: ARGS, callId: "call_c5d53d85a4" });
+    run4(g, "rt-tool-renamed-same-arguments", "The answer approved refund_claim, and the call that names it ran pay_claim, with the same call id and arguments: the tool is not the one allowed.", e, ["ran_other_than_approved"], [req, a, s]);
+  }
+  // A provider numbers its calls from call_0 in every response: turn 1's call_0 was rejected, and
+  // turn 2's call_0, a new request, was approved and ran.
+  {
+    const req1 = request("s2-turn-1", eid("event/rt/s2/request-1"), { tool: "refund_claim", args: ARGS, subject: eid("event/rt/s2/paused-step-1") });
+    const ans1 = linkAnswer({ verdict: "rejected", eventId: eid("event/rt/s2/answer-1"), subject: eid("event/rt/s2/paused-step-1"), change: (r) => {
+      placeIn("s2-resume-1", 1, eid("run/rt/s2-resume-1/approval"))(r);
+      r.metadata.run.started_event_id = req1.event_id;
+    } });
+    const req2 = request("s2-turn-2", eid("event/rt/s2/request-2"), { tool: "refund_claim", args: ARGS, subject: eid("event/rt/s2/paused-step-2") });
+    const { a, s, e } = resumed("s2-resume-2", { verdict: "approved", requestId: req2.event_id, subject: eid("event/rt/s2/paused-step-2"), allowedTool: "refund_claim", allowedArgs: ARGS, ranTool: "refund_claim", ranArgs: ARGS, callId: "call_0" });
+    run4(g, "rt-call-ids-reused-after-a-refused-turn", "A provider restarts call ids at call_0: an earlier turn's call_0 was rejected, and this turn's call_0 ran under its own approval. The start names its own answer: no finding.", e, [], [req1, ans1, req2, a, s]);
+  }
+  // One pause resumed twice: the first resume approved and ran; the second answered rejected, the
+  // framework replayed the first answer, and the call ran again.
+  {
+    const paused = eid("event/rt/s3/paused-step");
+    const req = request("s3-pause", eid("event/rt/s3/request"), { tool: "refund_claim", args: ARGS, subject: paused });
+    const first = resumed("s3-resume-1", { verdict: "approved", requestId: req.event_id, subject: paused, allowedTool: "refund_claim", allowedArgs: ARGS, ranTool: "refund_claim", ranArgs: ARGS, callId: "call_cea1a25450" });
+    const second = resumed("s3-resume-2", { verdict: "rejected", requestId: req.event_id, subject: paused, ranTool: "refund_claim", ranArgs: ARGS, callId: "call_cea1a25450" });
+    const all = [req, first.a, first.s, first.e, second.a, second.s, second.e];
+    run4(g, "rt-pause-resumed-twice-first-run", "One pause resumed twice. The first resume's answer approved, and its call ran: it ran under its own answer, before any refusal, so no finding.", first.e, [], all.filter((h) => h !== first.e));
+    run4(g, "rt-pause-resumed-twice-second-run", "The second resume's answer rejected, and its call ran anyway: the start names the rejection.", second.e, ["ran_after_refusal"], all.filter((h) => h !== second.e));
+  }
+  // An ungated call reuses the approved call's id in the same invocation: the adapter names the
+  // answer only on the call it let run.
+  {
+    const paused = eid("event/rt/s7/paused-step");
+    const req = request("s7-pause", eid("event/rt/s7/request"), { tool: "refund_claim", args: ARGS, subject: paused });
+    const { a, s, e } = resumed("s7-resume", { verdict: "approved", requestId: req.event_id, subject: paused, allowedTool: "refund_claim", allowedArgs: ARGS, ranTool: "refund_claim", ranArgs: ARGS, callId: "call_0" });
+    const lookupRun = eid("run/rt/s7-resume/lookup");
+    const inLookup = (seq) => (r) => {
+      placeIn("s7-resume", seq, lookupRun)(r);
+      r.metadata.gen_ai.tool.call.id = "call_0";
+    };
+    const ls = linkStart({ tool: "lookup", args: { claim: "c-1" }, link: null, eventId: eid("event/rt/s7/lookup-start"), change: inLookup(4) });
+    const le = linkEnd({ tool: "lookup", start: ls.event_id, eventId: eid("event/rt/s7/lookup-end"), change: inLookup(5) });
+    run4(g, "rt-ungated-call-reuses-the-id", "An ungated lookup reuses call_0, the approved call's id, in the same invocation, and ran: its start names no answer, so no finding.", le, [], [req, a, s, e, ls]);
+    run4(g, "rt-gated-call-beside-an-ungated-one", "The approved call_0, read beside the ungated lookup that reuses its id: one start names the answer, so it ran once.", e, [], [req, a, s, ls, le]);
+  }
+  // An honest edit that switches tools, as LangChain allows: the answer names the edit's tool and
+  // arguments, and the start names the tool that ran, with the arguments it ran with.
+  {
+    const paused = eid("event/rt/s5/paused-step");
+    const req = request("s5-pause", eid("event/rt/s5/request"), { tool: "refund_claim", args: ARGS, subject: paused });
+    const edit = { amount: 4000, claim: "c-1" };
+    const { a, s, e } = resumed("s5-resume", { verdict: "edited", requestId: req.event_id, subject: paused, allowedTool: "pay_claim", allowedArgs: edit, ranTool: "pay_claim", ranArgs: edit, callId: "call_46dabbe7b5" });
+    run4(g, "rt-edit-switches-tools", "The answer edited refund_claim 5000 to pay_claim 4000, and the start names pay_claim with 4000, the tool that ran: no finding.", e, [], [req, a, s]);
+  }
+
+}
+
+// An approval about a call that already started, answered edited in the same invocation: the
+// original start ends skipped, and the edited call is a new start that names the answer.
+{
+  const g = "approval-link";
+  const original = linkStart({ link: null, eventId: eid("event/edit/original-start"), change: (r) => {
+    r.metadata.run.run_id = eid("run/edit/original");
+    r.metadata.run.seq = 4;
+  } });
+  const edit = { amount: 4000, claim: "c-1" };
+  const answer = linkAnswer({ verdict: "edited", args: edit, subject: original.event_id });
+  const skipped = linkEnd({ status: "skipped", start: original.event_id, eventId: eid("event/edit/original-end"), change: (r) => {
+    r.metadata.run.run_id = eid("run/edit/original");
+    r.metadata.run.seq = 6;
+  } });
+  const rerun = linkStart({ args: edit, change: (r) => (r.metadata.run.seq = 7) });
+  const ran = linkEnd({ change: (r) => (r.metadata.run.seq = 8) });
+  add(g, "edited-after-start-new-start-ran", "An approval about a call that had started, answered edited: the original start ended skipped, and the edited call ran as a new start that names the answer. No finding.", ran, verified(), [original, answer, skipped, rerun]);
+  add(g, "edited-after-start-original-skipped", "The same records, read from the original call's end: skipped, so it did not run, and edited is not a refusal.", skipped, verified(), [original, answer, rerun, ran]);
+}
+
+// 1.1: the data source a retrieval reads (agent-events.md sections 5.5 and 9.1, and section 10, step 7a).
+{
+  const g = "data-source";
+  const SOURCE = "kb-fee-schedules";
+  const AT = "/metadata/gen_ai/data_source/id";
+  /** A 1.1 retrieval record. `source`: the id in clear, or null for none. `hide`: the hash in context.hidden instead. */
+  const retrieval = (type, { source = SOURCE, hide, version = V11, change = () => {} } = {}) => {
+    const r = recordOf(type, { version });
+    if (hide !== undefined) r.context.hidden = { "gen_ai.data_source.id": hide };
+    else if (source !== null) setPath(r.metadata, "gen_ai.data_source.id", source);
+    change(r);
+    return wrap(r);
+  };
+  const start = (opts) => retrieval("agent.retrieval.started", opts);
+  const end = (opts) => retrieval("agent.retrieval.ended", opts);
+
+  add(g, "started-names-its-source", "A 1.1 retrieval start that names the data source it queries.", start(), verified());
+  add(g, "ended-names-its-source", "A 1.1 retrieval end that names the data source the documents came from.", end(), verified());
+  add(g, "started-source-hidden", "A 1.1 retrieval start with the data source id hidden: absent in clear, its hash in context.hidden.", start({ hide: jcsHash(SOURCE) }), verified());
+  add(g, "source-hidden-and-present", "A 1.1 retrieval start with the data source id hidden and still present in clear.", start({ change: (r) => (r.context.hidden = { "gen_ai.data_source.id": jcsHash(SOURCE) }) }), failed("hidden_field_present", AT));
+  // The empty string breaks the text's length and its pattern: two errors at one pointer, one reading.
+  add("precedence", "data-source-empty", "A 1.1 retrieval start whose data source id is the empty string: a text is 1 to 256 characters, and both the length and the pattern refuse it at one pointer.", start({ source: "" }), failed("bad_value", AT));
+  add(g, "source-control-character", "A 1.1 retrieval start whose data source id holds a BEL character: a text allows no control characters.", start({ source: "kb\u0007x" }), failed("bad_value", AT));
+  add(g, "source-hidden-under-1.0", "A sanning.agent/1 retrieval start whose context.hidden names a data source id: a 1.0 record has no such field to hide.", start({ version: EVENT_SCHEMA, hide: jcsHash(SOURCE) }), failed("unknown_field", "/context/hidden/gen_ai.data_source.id"));
+  add(g, "source-256-characters", "A 1.1 retrieval start whose data source id is 256 characters, the most a text holds.", start({ source: "s".repeat(256) }), verified());
+  add(g, "source-257-characters", "A 1.1 retrieval start whose data source id is 257 characters.", start({ source: "s".repeat(257) }), failed("bad_value", AT));
+  add(g, "source-under-1.0", "A sanning.agent/1 retrieval start that carries the data source id: a 1.0 record reads as it always did, and the field is not in its schema.", start({ version: EVENT_SCHEMA }), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  add(g, "ended-source-under-1.0", "A sanning.agent/1 retrieval end that carries the data source id.", end({ version: EVENT_SCHEMA }), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  const onTool = r11("agent.tool_call.started");
+  setPath(onTool.metadata, "gen_ai.data_source.id", SOURCE);
+  add(g, "source-on-a-tool-call", "A 1.1 tool call start that carries a data source id: the field is a retrieval's only.", wrap(onTool), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  const onOccurred = r11("agent.step.occurred");
+  setPath(onOccurred.metadata, "gen_ai.data_source.id", SOURCE);
+  add(g, "source-on-a-step-that-occurred", "A 1.1 step that occurred and carries a data source id.", wrap(onOccurred), failed("unknown_field", "/metadata/gen_ai/data_source"));
+  const hiddenOnTool = r11("agent.tool_call.started");
+  hiddenOnTool.context.hidden = { "gen_ai.data_source.id": jcsHash(SOURCE) };
+  add(g, "source-hidden-on-a-tool-call", "A 1.1 tool call start whose context.hidden names a data source id: a tool call has no such field to hide.", wrap(hiddenOnTool), failed("unknown_field", "/context/hidden/gen_ai.data_source.id"));
+
+  // Step 7a: the two halves of a retrieval compare the id where both commit one.
+  add(g, "pair-same-source", "A 1.1 retrieval end and its start name one data source.", end(), verified(), [start()]);
+  add(g, "pair-another-source", "A retrieval that started on one data source and ended naming another.", end({ source: "kb-contracts" }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "pair-source-differs-in-case", "The halves name the data source in two cases: the ids are compared as JCS bytes, so case counts.", end({ source: SOURCE.toUpperCase() }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "start-whose-only-end-names-another-source", "The same pair read from the start: an end that names another data source is not this retrieval's end.", start(), verified(["unended"]), [end({ source: "kb-contracts" })]);
+  add(g, "pair-end-hides-the-source", "The end hides the data source id, and its hash is the hash of the start's id.", end({ hide: jcsHash(SOURCE) }), verified(), [start()]);
+  add(g, "pair-start-hides-the-source", "The start hides the data source id, and its hash is the hash of the end's id.", end(), verified(), [start({ hide: jcsHash(SOURCE) })]);
+  add(g, "pair-end-hides-another-source", "The end hides a data source id whose hash is not the hash of the start's id.", end({ hide: jcsHash("kb-contracts") }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "pair-end-hides-the-raw-bytes", "The end hides SHA-256 of the id's own bytes, not of its JCS bytes (the quoted string): the hash commits to another value.", end({ hide: sha256Hex(SOURCE) }), pairFailed("pair_field_mismatch", AT), [start()]);
+  add(g, "pair-end-names-no-source", "A 1.1 start that names the data source, and an end that does not: one half commits no value, so nothing is compared.", end({ source: null }), verified(), [start()]);
+  add(g, "pair-both-hide-the-source", "Both halves hide the data source id, and the two hashes are the hash of one id.", end({ hide: jcsHash(SOURCE) }), verified(), [start({ hide: jcsHash(SOURCE) })]);
+  add(g, "pair-both-hide-another-source", "Both halves hide the data source id, and the two hashes are the hashes of two ids: two hashes compare as they are.", end({ hide: jcsHash("kb-contracts") }), pairFailed("pair_field_mismatch", AT), [start({ hide: jcsHash(SOURCE) })]);
+  // JCS cannot encode a lone surrogate, so the start commits to nothing; a hash of the UTF-8 bytes (U+FFFD in place of the surrogate) is another value's hash.
+  add(g, "pair-source-not-encodable-against-its-replacement-form", "The start names the data source with a lone surrogate, which JCS cannot encode, and the end hides SHA-256 of the UTF-8 bytes of the quoted string with U+FFFD in its place: no hidden hash matches a value that commits to nothing.", end({ hide: sha256Hex(Buffer.from('"kb-\ufffd"', "utf8")) }), pairFailed("pair_field_mismatch", AT), [start({ source: "kb-\ud800" })]);
+  add(g, "pair-source-differs-in-normalisation", "The halves name the data source in two Unicode forms of one word, one precomposed and one with a combining accent: the ids are compared exactly, with no normalisation.", end({ source: "cafe\u0301" }), pairFailed("pair_field_mismatch", AT), [start({ source: "caf\u00e9" })]);
+}
+
+// Records of the two versions read together: a 1.1 reader pairs them, and step 7k reads a 1.0 end.
+{
+  const g = "cross-version";
+  const v10 = (type) => recordOf(type);
+  const v11 = (type) => r11(type);
+  add(g, "end-1.1-start-1.0", "A 1.1 tool call end that names a sanning.agent/1 start: the two versions pair.", wrap(v11("agent.tool_call.ended")), verified(), [wrap(v10("agent.tool_call.started"))]);
+  add(g, "end-1.0-start-1.1", "A sanning.agent/1 tool call end that names a 1.1 start.", wrap(v10("agent.tool_call.ended")), verified(), [wrap(v11("agent.tool_call.started"))]);
+  add(g, "start-1.0-ended-by-1.1", "A sanning.agent/1 start, read with the 1.1 end that ends it.", wrap(v10("agent.tool_call.started")), verified(), [wrap(v11("agent.tool_call.ended"))]);
+  add(g, "answer-1.1-request-1.0", "A 1.1 answer that names a sanning.agent/1 request: the two versions pair.", wrap(v11("agent.approval.resolved")), verified(), [wrap(v10("agent.approval.requested"))]);
+  const req11 = v11("agent.approval.requested");
+  req11.metadata.gen_ai = { tool: { name: "lookup_rate" } };
+  add(g, "answer-1.0-request-1.1", "A sanning.agent/1 answer that names a 1.1 request that names the tool.", wrap(v10("agent.approval.resolved")), verified(), [wrap(req11)]);
+  add(g, "end-1.0-linked-start-rejected", "A sanning.agent/1 end of a 1.1 start that names a rejection: step 7k reads the start, whatever the end's version.", linkEnd({ version: EVENT_SCHEMA }), verified(["ran_after_refusal"]), [linkStart(), linkAnswer({ verdict: "rejected" })]);
+  add(g, "linked-start-answer-1.0-approved", "A 1.1 start that names a sanning.agent/1 answer that approved: a 1.0 answer names no tool and no arguments, so nothing is compared.", linkEnd({ tool: "pay_claim" }), verified(), [linkStart({ tool: "pay_claim" }), linkAnswer({ version: EVENT_SCHEMA })]);
+  add(g, "linked-start-answer-1.0-rejected", "A 1.1 start that names a sanning.agent/1 answer that rejected, and the call ran.", linkEnd(), verified(["ran_after_refusal"]), [linkStart(), linkAnswer({ version: EVENT_SCHEMA, verdict: "rejected" })]);
+  const end11 = r11("agent.tool_call.ended");
+  const refusal10 = recordOf("agent.approval.resolved");
+  refusal10.metadata.approval.verdict = "rejected";
+  const sourceEnd = r11("agent.retrieval.ended");
+  setPath(sourceEnd.metadata, "gen_ai.data_source.id", "kb-fee-schedules");
+  add(g, "retrieval-end-1.1-names-a-source-start-1.0", "A 1.1 retrieval end that names a data source, and the sanning.agent/1 start it names, which cannot: nothing is compared, and the two pair.", wrap(sourceEnd), verified(), [wrap(v10("agent.retrieval.started"))]);
+  add(g, "end-1.1-refusal-1.0", "A 1.1 end that ran, beside a sanning.agent/1 rejection of its start: step 7h reads across versions.", wrap(end11), verified(["ran_after_refusal"]), [wrap(v10("agent.tool_call.started")), wrap(refusal10)]);
+}
+
 // --- output -----------------------------------------------------------------------------------
 
 function pretty(v) {
@@ -1627,8 +2101,11 @@ function pretty(v) {
 /** Every generated file, as { relative path: text }. */
 export function build() {
   const files = {};
-  files["schemas/sanning.agent/1/common.json"] = pretty(commonSchema());
-  for (const type of AGENT_TYPES) files[`schemas/sanning.agent/1/${type}.json`] = pretty(typeSchema(type));
+  for (const version of VERSIONS) {
+    const dir = `schemas/sanning.agent/${versionDir(version)}`;
+    files[`${dir}/common.json`] = pretty(commonSchema(version));
+    for (const type of AGENT_TYPES) files[`${dir}/${type}.json`] = pretty(typeSchema(type, version));
+  }
   const seen = new Set();
   const index = [];
   for (const c of cases) {

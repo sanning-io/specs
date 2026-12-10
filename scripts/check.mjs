@@ -31,6 +31,7 @@ import {
   RFC3339_UTC,
   SEMVER,
   UUID_V4,
+  VERSIONS,
   contextFor,
   isFieldPath,
   leaves,
@@ -40,7 +41,9 @@ import {
 } from "./vocabulary.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const SCHEMA_DIR = join(ROOT, "schemas", "sanning.agent", "1");
+// Every type of every version: the mode and naming checks read each version's schemas.
+const TYPES_BY_VERSION = VERSIONS.flatMap((v) => AGENT_TYPES.map((t) => [t, v]));
+const SCHEMA_ROOT = join(ROOT, "schemas", "sanning.agent");
 const CASES = join(ROOT, "conformance", "cases");
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -68,9 +71,11 @@ for (const p of [...walk(join(ROOT, "schemas")), ...walk(CASES)]) {
 }
 
 // 2 and 3. Every case.
-const reader = createReader(SCHEMA_DIR);
+const reader = createReader(SCHEMA_ROOT);
 const ajv = new Ajv2020({ allErrors: true, strict: true });
-for (const f of readdirSync(SCHEMA_DIR)) ajv.addSchema(JSON.parse(readFileSync(join(SCHEMA_DIR, f), "utf8")));
+for (const v of readdirSync(SCHEMA_ROOT)) {
+  for (const f of readdirSync(join(SCHEMA_ROOT, v))) ajv.addSchema(JSON.parse(readFileSync(join(SCHEMA_ROOT, v, f), "utf8")));
+}
 const SCHEMA_REASONS = new Set(["unknown_field", "missing_field", "bad_value"]);
 
 let count = 0;
@@ -98,12 +103,16 @@ for (const group of readdirSync(CASES)) {
     }
     if (valid !== expected.valid) fail(`${id}: valid is ${expected.valid}, the record alone reads ${alone.verdict}`);
 
-    // A record outside this vocabulary has no schema here: step 1 reads its salt.
-    if (SCHEMA_REASONS.has(expected.reason) && AGENT_TYPES.includes(subject.record.event_type)) {
-      const v = ajv.getSchema(`https://sanning.io/specs/schemas/sanning.agent/1/${subject.record.event_type}.json`);
+    // A record outside this vocabulary has no schema here: step 1 reads its salt. The one schema
+    // reason step 5 gives, the tool name an approval link requires (missing_field), is read with the
+    // schema passing.
+    const version = subject.record.extras?.event_schema;
+    if (SCHEMA_REASONS.has(expected.reason) && AGENT_TYPES.includes(subject.record.event_type) && VERSIONS.includes(version)) {
+      const v = ajv.getSchema(`https://sanning.io/specs/schemas/${version}/${subject.record.event_type}.json`);
       v(subject.record);
       const n = (v.errors ?? []).length;
-      if (group === "precedence" ? n < 2 : n !== 1) {
+      const stepFive = n === 0 && expected.reason === "missing_field" && expected.at === "/metadata/gen_ai/tool/name";
+      if (!stepFive && (group === "precedence" ? n < 2 : n !== 1)) {
         fail(`${id}: ${group === "precedence" ? "a precedence case must fail on at least two errors" : "a schema case must fail on exactly one error"}, got ${JSON.stringify(v.errors)}`);
       }
     }
@@ -188,12 +197,12 @@ function fixedFormat(s0) {
   const types = [].concat(s.type);
   return types.includes("string") && FIXED_PATTERNS.has(s.pattern) && types.every((t) => t === "string" || t === "null");
 }
-for (const type of AGENT_TYPES) {
-  const schema = typeSchema(type);
+for (const [type, version] of TYPES_BY_VERSION) {
+  const schema = typeSchema(type, version);
   for (const path of PRIVATE_PATHS) {
     let node = schema;
     for (const k of path.split(".")) node = node && deref(node).properties?.[k];
-    if (node !== undefined && !fixedFormat(node)) fail(`${type}: ${path} is sent in private mode and admits free text`);
+    if (node !== undefined && !fixedFormat(node)) fail(`${version} ${type}: ${path} is sent in private mode and admits free text`);
   }
 }
 // What standard adds to the fixed formats of private: a name (a label or a text, at most 256
@@ -213,13 +222,13 @@ function recordLeaves(type, node, path = "") {
   if (path !== "" && (isFieldPath(type, path) || s.type !== "object" || s.properties === undefined)) return [[path, node]];
   return Object.entries(s.properties).flatMap(([k, sub]) => recordLeaves(type, sub, path === "" ? k : `${path}.${k}`));
 }
-for (const type of AGENT_TYPES) {
-  for (const [path, node] of recordLeaves(type, typeSchema(type))) {
+for (const [type, version] of TYPES_BY_VERSION) {
+  for (const [path, node] of recordLeaves(type, typeSchema(type, version))) {
     const tier = tierOf(type, path);
     if (tier === "full") continue;
-    if (CONTENT_DERIVED.has(path)) fail(`${type}: ${path} is a hash or a length of content and is sent in ${tier} mode`);
+    if (CONTENT_DERIVED.has(path)) fail(`${version} ${type}: ${path} is a hash or a length of content and is sent in ${tier} mode`);
     if (tier === "standard" && !standardFormat(node)) {
-      fail(`${type}: ${path} is sent in standard mode and admits free text`);
+      fail(`${version} ${type}: ${path} is sent in standard mode and admits free text`);
     }
   }
 }
@@ -228,10 +237,10 @@ for (const type of AGENT_TYPES) {
 const spec = readFileSync(join(ROOT, "specs", "agent-events.md"), "utf8");
 const named = (s) => spec.includes("`" + s + "`") || spec.includes("`metadata." + s + "`");
 const wanted = new Set();
-for (const type of AGENT_TYPES) {
+for (const [type, version] of TYPES_BY_VERSION) {
   wanted.add(type);
-  for (const [path] of leaves(metadataFor(type))) wanted.add(path);
-  for (const [path] of leaves(contextFor(type))) wanted.add(`context.${path}`);
+  for (const [path] of leaves(metadataFor(type, version))) wanted.add(path);
+  for (const [path] of leaves(contextFor(type, version))) wanted.add(`context.${path}`);
 }
 for (const code of [
   "event_type_not_in_set",
@@ -272,6 +281,8 @@ for (const code of [
   "data_mode_mixed",
   "seq_duplicate",
   "ran_after_refusal",
+  "ran_other_than_approved",
+  "ran_more_than_once",
   "seq_gap",
   "closing_not_held",
 ]) {
@@ -291,13 +302,13 @@ for (const s of wanted) if (!named(s)) fail(`agent-events.md does not name \`${s
   for (const mode of ["private", "standard", "full"]) if (rows[mode] === undefined) fail(`agent-events.md section 7 has no ${mode} row`);
   if (Object.keys(rows).length === 3) {
     const real = new Set();
-    for (const type of AGENT_TYPES) {
-      for (const [path] of recordLeaves(type, typeSchema(type))) {
+    for (const [type, version] of TYPES_BY_VERSION) {
+      for (const [path] of recordLeaves(type, typeSchema(type, version))) {
         const name = path.startsWith("metadata.") ? path.slice("metadata.".length) : path;
         const spelled = name === "otel" ? "otel.*" : name;
         real.add(spelled);
         const tier = tierOf(type, path);
-        if (!rows[tier].has(spelled)) fail(`agent-events.md section 7 does not name \`${spelled}\` in the ${tier} row (${type})`);
+        if (!rows[tier].has(spelled)) fail(`agent-events.md section 7 does not name \`${spelled}\` in the ${tier} row (${version} ${type})`);
         for (const other of Object.keys(rows)) {
           if (other !== tier && rows[other].has(spelled)) fail(`agent-events.md section 7 names \`${spelled}\` in the ${other} row, and it is ${tier}`);
         }

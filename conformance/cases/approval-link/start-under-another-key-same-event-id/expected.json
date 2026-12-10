@@ -1,0 +1,8 @@
+{
+  "valid": true,
+  "verdict": "verified",
+  "findings": [
+    "start_absent",
+    "seq_gap"
+  ]
+}
