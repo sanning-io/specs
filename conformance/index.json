@@ -3076,6 +3076,14 @@
     "about": "A 1.1 retrieval start whose data source id is the empty string: a text is 1 to 256 characters, and both the length and the pattern refuse it at one pointer."
   },
   {
+    "case": "data-source/source-control-character",
+    "about": "A 1.1 retrieval start whose data source id holds a BEL character: a text allows no control characters."
+  },
+  {
+    "case": "data-source/source-hidden-under-1.0",
+    "about": "A sanning.agent/1 retrieval start whose context.hidden names a data source id: a 1.0 record has no such field to hide."
+  },
+  {
     "case": "data-source/source-256-characters",
     "about": "A 1.1 retrieval start whose data source id is 256 characters, the most a text holds."
   },
@@ -3138,6 +3146,22 @@
   {
     "case": "data-source/pair-end-names-no-source",
     "about": "A 1.1 start that names the data source, and an end that does not: one half commits no value, so nothing is compared."
+  },
+  {
+    "case": "data-source/pair-both-hide-the-source",
+    "about": "Both halves hide the data source id, and the two hashes are the hash of one id."
+  },
+  {
+    "case": "data-source/pair-both-hide-another-source",
+    "about": "Both halves hide the data source id, and the two hashes are the hashes of two ids: two hashes compare as they are."
+  },
+  {
+    "case": "data-source/pair-source-not-encodable-against-its-replacement-form",
+    "about": "The start names the data source with a lone surrogate, which JCS cannot encode, and the end hides SHA-256 of the UTF-8 bytes of the quoted string with U+FFFD in its place: no hidden hash matches a value that commits to nothing."
+  },
+  {
+    "case": "data-source/pair-source-differs-in-normalisation",
+    "about": "The halves name the data source in two Unicode forms of one word, one precomposed and one with a combining accent: the ids are compared exactly, with no normalisation."
   },
   {
     "case": "cross-version/end-1.1-start-1.0",

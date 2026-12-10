@@ -2035,6 +2035,8 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   add(g, "source-hidden-and-present", "A 1.1 retrieval start with the data source id hidden and still present in clear.", start({ change: (r) => (r.context.hidden = { "gen_ai.data_source.id": jcsHash(SOURCE) }) }), failed("hidden_field_present", AT));
   // The empty string breaks the text's length and its pattern: two errors at one pointer, one reading.
   add("precedence", "data-source-empty", "A 1.1 retrieval start whose data source id is the empty string: a text is 1 to 256 characters, and both the length and the pattern refuse it at one pointer.", start({ source: "" }), failed("bad_value", AT));
+  add(g, "source-control-character", "A 1.1 retrieval start whose data source id holds a BEL character: a text allows no control characters.", start({ source: "kb\u0007x" }), failed("bad_value", AT));
+  add(g, "source-hidden-under-1.0", "A sanning.agent/1 retrieval start whose context.hidden names a data source id: a 1.0 record has no such field to hide.", start({ version: EVENT_SCHEMA, hide: jcsHash(SOURCE) }), failed("unknown_field", "/context/hidden/gen_ai.data_source.id"));
   add(g, "source-256-characters", "A 1.1 retrieval start whose data source id is 256 characters, the most a text holds.", start({ source: "s".repeat(256) }), verified());
   add(g, "source-257-characters", "A 1.1 retrieval start whose data source id is 257 characters.", start({ source: "s".repeat(257) }), failed("bad_value", AT));
   add(g, "source-under-1.0", "A sanning.agent/1 retrieval start that carries the data source id: a 1.0 record reads as it always did, and the field is not in its schema.", start({ version: EVENT_SCHEMA }), failed("unknown_field", "/metadata/gen_ai/data_source"));
@@ -2059,6 +2061,11 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   add(g, "pair-end-hides-another-source", "The end hides a data source id whose hash is not the hash of the start's id.", end({ hide: jcsHash("kb-contracts") }), pairFailed("pair_field_mismatch", AT), [start()]);
   add(g, "pair-end-hides-the-raw-bytes", "The end hides SHA-256 of the id's own bytes, not of its JCS bytes (the quoted string): the hash commits to another value.", end({ hide: sha256Hex(SOURCE) }), pairFailed("pair_field_mismatch", AT), [start()]);
   add(g, "pair-end-names-no-source", "A 1.1 start that names the data source, and an end that does not: one half commits no value, so nothing is compared.", end({ source: null }), verified(), [start()]);
+  add(g, "pair-both-hide-the-source", "Both halves hide the data source id, and the two hashes are the hash of one id.", end({ hide: jcsHash(SOURCE) }), verified(), [start({ hide: jcsHash(SOURCE) })]);
+  add(g, "pair-both-hide-another-source", "Both halves hide the data source id, and the two hashes are the hashes of two ids: two hashes compare as they are.", end({ hide: jcsHash("kb-contracts") }), pairFailed("pair_field_mismatch", AT), [start({ hide: jcsHash(SOURCE) })]);
+  // JCS cannot encode a lone surrogate, so the start commits to nothing; a hash of the UTF-8 bytes (U+FFFD in place of the surrogate) is another value's hash.
+  add(g, "pair-source-not-encodable-against-its-replacement-form", "The start names the data source with a lone surrogate, which JCS cannot encode, and the end hides SHA-256 of the UTF-8 bytes of the quoted string with U+FFFD in its place: no hidden hash matches a value that commits to nothing.", end({ hide: sha256Hex(Buffer.from('"kb-\ufffd"', "utf8")) }), pairFailed("pair_field_mismatch", AT), [start({ source: "kb-\ud800" })]);
+  add(g, "pair-source-differs-in-normalisation", "The halves name the data source in two Unicode forms of one word, one precomposed and one with a combining accent: the ids are compared exactly, with no normalisation.", end({ source: "cafe\u0301" }), pairFailed("pair_field_mismatch", AT), [start({ source: "caf\u00e9" })]);
 }
 
 // Records of the two versions read together: a 1.1 reader pairs them, and step 7k reads a 1.0 end.
