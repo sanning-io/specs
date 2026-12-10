@@ -1370,7 +1370,7 @@ for (const mode of ["standard", "full"]) {
     },
   });
   add("refusal", "completed-after-rejected-then-approved", "A policy rejected the call, a later answer approved it, and it ended completed: any refusal of the start counts, so an escalation still shows the finding.", ended("completed"), verified(["ran_after_refusal"]), [start, answer("rejected", { change: (r) => (r.metadata.approval.actor = "policy") }), wrap(escalated.record, { eventId: eid("event/approval-escalated") })]);
-  add("refusal", "refusal-that-names-no-request", "The rejection names no request (run.started_event_id null, as after a resume with no store): it is still the agent's signed refusal, and counts.", ended("completed"), verified(["ran_after_refusal"]), [start, answer("rejected", { change: (r) => (r.metadata.run.started_event_id = null) })]);
+  add("refusal", "refusal-that-names-no-request", "The rejection names no request (run.started_event_id null, as after a resume whose request the adapter cannot name): it is still the agent's signed refusal, and counts.", ended("completed"), verified(["ran_after_refusal"]), [start, answer("rejected", { change: (r) => (r.metadata.run.started_event_id = null) })]);
   const opened = recordOf("agent.run_opened");
   add("refusal", "refused-with-a-gap-in-step-order", "A completed call after a rejection, its start not held, a gap before it: the findings in step order, 7a, then 7h, then 7i.", ended("completed"), verified(["start_absent", "ran_after_refusal", "seq_gap"]), [wrap(opened), answer("rejected")]);
 
