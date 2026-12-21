@@ -521,7 +521,7 @@ function metadataTree(type, version = EVENT_SCHEMA) {
     }
     m.approval = obj(a, REQ);
   }
-  // 1.2: on a start that names its answer, whether the call ran with the arguments the answer allowed.
+  // 1.2: on a start that names its answer, whether the call ran with the arguments the answer names by hash.
   // Present exactly when run.approval_event_id is, which step 5 reads (agent-events.md section 10).
   if (since(version, EVENT_SCHEMA_1_2) && type === "agent.tool_call.started") {
     m.approval = obj({ arguments_match: leaf({ enum: ARGUMENTS_MATCH }, REQ) });

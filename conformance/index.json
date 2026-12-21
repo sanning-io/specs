@@ -3532,6 +3532,70 @@
     "about": "Two held answers under the link, one with the start's arguments and one with others, and the start states matched: one of them gives mismatched."
   },
   {
+    "case": "arguments-match/two-answers-one-disagrees-other-order",
+    "about": "The same two answers held in the other order: every answer under the link is read, not the last one held."
+  },
+  {
+    "case": "arguments-match/two-answers-both-disagree",
+    "about": "Two held answers under the link, one with other arguments and one with no arguments hash, and the start states matched: both disagree, and the finding is made once."
+  },
+  {
+    "case": "arguments-match/answer-names-another-tool-states-matched",
+    "about": "The answer allowed another tool with the start's arguments, and the start states matched: the match compares the arguments only, never the tool."
+  },
+  {
+    "case": "arguments-match/answer-names-another-tool-states-mismatched",
+    "about": "The answer allowed another tool with the start's arguments, and the start states mismatched: the answer gives matched, so the statement is not what it gives."
+  },
+  {
+    "case": "arguments-match/responded-with-the-arguments-hash-matched",
+    "about": "The answer responded, carries the arguments hash of the call it refused, and the start ran those arguments and states matched: a responded answer with a hash gives a value as any answer does."
+  },
+  {
+    "case": "arguments-match/answer-in-another-conversation",
+    "about": "The answer under the link names another conversation than the start, and its arguments differ: the link names the answer, so it is read whatever conversation it names."
+  },
+  {
+    "case": "arguments-match/start-private-answer-private-states-matched",
+    "about": "A start in private mode that states matched, and its answer, in private mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide."
+  },
+  {
+    "case": "arguments-match/start-private-answer-standard-states-unbound",
+    "about": "A start in private mode that states unbound, and its answer, in standard mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-private-answer-full-states-unbound",
+    "about": "A start in private mode that states unbound, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-private-states-unbound",
+    "about": "A start in standard mode that states unbound, and its answer, in private mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-standard-states-matched",
+    "about": "A start in standard mode that states matched, and its answer, in standard mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-full-states-unbound",
+    "about": "A start in standard mode that states unbound, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-full-answer-private-states-unbound",
+    "about": "A start in full mode that states unbound, and its answer, in private mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-full-answer-standard-states-unbound",
+    "about": "A start in full mode that states unbound, and its answer, in standard mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-full-answer-full-states-matched",
+    "about": "A start in full mode that states matched, and its answer, in full mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-full-states-matched",
+    "about": "A start in standard mode that states matched, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, so the statement is not what the answer gives."
+  },
+  {
     "case": "arguments-match/read-from-the-end",
     "about": "The end of a start that states matched and ran other arguments than its answer allowed: 7k reads the arguments on the end, and the misstatement is the start's."
   },
@@ -3578,6 +3642,14 @@
   {
     "case": "reviewer-named/refusal-revealed-reviewer-states-false",
     "about": "A 1.2 answer that rejected, reveals its reviewer and states false: the statement is read whatever the verdict."
+  },
+  {
+    "case": "reviewer-named/policy-answer-misstated",
+    "about": "A 1.2 answer a policy decided, which reveals its reviewer and states false: the statement is read whatever the actor."
+  },
+  {
+    "case": "reviewer-named/model-answer-misstated",
+    "about": "A 1.2 answer a model decided, which reveals a null reviewer and states true."
   },
   {
     "case": "reviewer-named/misstated-and-scrubbed-in-step-order",

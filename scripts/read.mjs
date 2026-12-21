@@ -203,8 +203,9 @@ export function createReader(root) {
     const findings = [];
     if (meta.run.plumbing === true) findings.push("plumbing");
     if (ctx.content_scrubbed === true) findings.push("content_scrubbed");
-    // 1.2: an answer's statement that it names a reviewer, against the reviewer it reveals. A revealed
-    // null names no one. Where the reviewer is not revealed, only a holder of the content can check.
+    // 1.2: an answer's statement that it names a reviewer, against the reviewer it reveals, whatever the
+    // actor. A revealed null names no one, and any other value names one. Where the reviewer is not
+    // revealed, only a holder of the content can check.
     const named = meta.approval?.reviewer_named;
     if (type === "agent.approval.resolved" && named !== undefined && present(meta, "approval.reviewer")) {
       if (named !== (meta.approval.reviewer !== null)) findings.push("reviewer_named_misstated");
@@ -440,10 +441,13 @@ function reading(reasons, findings) {
 }
 
 /**
- * Step 7l: the arguments match an answer gives a start: unbound when the answer carries no arguments
- * hash, else matched when that hash is the start's content hash, whatever the verdict, else mismatched.
+ * Step 7l: the arguments match an answer gives a start: unbound when the two state different data modes
+ * or the answer carries no arguments hash, else matched when that hash is the start's content hash,
+ * whatever the verdict and the tool, else mismatched. Across modes, a relation would tell Sanning, in
+ * one record's mode, about a hash it receives only in the other's (agent-events.md section 7).
  */
 function argumentsMatch(answer, start) {
+  if (answer.context.data_mode !== start.context.data_mode) return "unbound";
   const hash = answer.metadata.approval.arguments_hash;
   if (hash === undefined) return "unbound";
   return hash === start.event.content_hash ? "matched" : "mismatched";

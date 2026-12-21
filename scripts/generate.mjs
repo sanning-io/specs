@@ -2199,6 +2199,37 @@ for (const mode of MODES) {
   read("refusal-with-the-arguments-hash-matched", "The answer rejected, carries the arguments hash of the call it refused, and the start ran those arguments and states matched: the match compares the hashes, whatever the verdict.", start12(), [], [answer12({ verdict: "rejected", change: (r) => (r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS)) }), end12()]);
   read("refusal-without-a-hash-states-matched", "The answer rejected and carries no arguments hash, and the start states matched: the answer gives unbound.", start12(), ["arguments_match_misstated"], [answer12({ verdict: "rejected" }), end12()]);
   read("two-answers-one-disagrees", "Two held answers under the link, one with the start's arguments and one with others, and the start states matched: one of them gives mismatched.", start12(), ["arguments_match_misstated"], [answer12(), answer12({ args: OTHER_ARGS }), end12()]);
+  read("two-answers-one-disagrees-other-order", "The same two answers held in the other order: every answer under the link is read, not the last one held.", start12(), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS }), answer12(), end12()]);
+  read("two-answers-both-disagree", "Two held answers under the link, one with other arguments and one with no arguments hash, and the start states matched: both disagree, and the finding is made once.", start12(), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS }), answer12({ hash: false }), end12()]);
+  read("answer-names-another-tool-states-matched", "The answer allowed another tool with the start's arguments, and the start states matched: the match compares the arguments only, never the tool.", start12(), [], [answer12({ tool: "close_claim" }), end12()]);
+  read("answer-names-another-tool-states-mismatched", "The answer allowed another tool with the start's arguments, and the start states mismatched: the answer gives matched, so the statement is not what it gives.", start12({ match: "mismatched" }), ["arguments_match_misstated"], [answer12({ tool: "close_claim" }), end12()]);
+  read("responded-with-the-arguments-hash-matched", "The answer responded, carries the arguments hash of the call it refused, and the start ran those arguments and states matched: a responded answer with a hash gives a value as any answer does.", start12(), [], [answer12({ verdict: "responded", change: (r) => (r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS)) }), end12()]);
+  const conversation = (id) => (r) => setPath(r.metadata, "gen_ai.conversation.id", id);
+  read("answer-in-another-conversation", "The answer under the link names another conversation than the start, and its arguments differ: the link names the answer, so it is read whatever conversation it names.", start12({ change: conversation("thread-0001") }), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS, change: (r) => {
+    r.metadata.run.root_run_id = eid("run/link/paused-invocation");
+    r.metadata.run.parent_run_id = eid("run/link/paused-invocation");
+    conversation("thread-0002")(r);
+  } }), end12({ change: conversation("thread-0001") })]);
+  // Across data modes: the answer in an earlier invocation, as the one-mode rule is per invocation.
+  // The start ran the arguments the answer allowed, so only the modes decide between matched and unbound.
+  const inMode = (mode, elsewhere = false) => (r) => {
+    r.context.data_mode = mode;
+    if (elsewhere) {
+      r.metadata.run.root_run_id = eid("run/link/paused-invocation");
+      r.metadata.run.parent_run_id = eid("run/link/paused-invocation");
+    }
+  };
+  for (const s of MODES) {
+    for (const a of MODES) {
+      const held = [answer12({ change: inMode(a, true) }), end12({ change: inMode(s) })];
+      if (s === a) {
+        read(`start-${s}-answer-${a}-states-matched`, `A start in ${s} mode that states matched, and its answer, in ${s} mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide.`, start12({ change: inMode(s) }), [], held);
+      } else {
+        read(`start-${s}-answer-${a}-states-unbound`, `A start in ${s} mode that states unbound, and its answer, in ${a} mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes.`, start12({ match: "unbound", change: inMode(s) }), [], held);
+      }
+    }
+  }
+  read("start-standard-answer-full-states-matched", "A start in standard mode that states matched, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, so the statement is not what the answer gives.", start12({ change: inMode("standard") }), ["arguments_match_misstated"], [answer12({ change: inMode("full", true) }), end12({ change: inMode("standard") })]);
   read("read-from-the-end", "The end of a start that states matched and ran other arguments than its answer allowed: 7k reads the arguments on the end, and the misstatement is the start's.", end12(), ["ran_other_than_approved"], [start12({ args: OTHER_ARGS }), answer12()]);
   read("misstated-and-unended-in-step-order", "A start that states matched, with its answer of other arguments and no end: the findings in step order, 7b, then 7l.", start12(), ["unended", "arguments_match_misstated"], [answer12({ args: OTHER_ARGS })]);
   const opened = r12("agent.run_opened");
@@ -2239,6 +2270,8 @@ for (const mode of MODES) {
   add(g, "revealed-null-states-true", "A 1.2 answer that reveals a null reviewer and states true.", answer({ revealed: null, named: true }), verified(["reviewer_named_misstated"]));
   add(g, "revealed-empty-string-states-true", "A 1.2 answer that reveals the empty string as its reviewer and states true: any value but null names a reviewer.", answer({ revealed: "" }), verified());
   add(g, "refusal-revealed-reviewer-states-false", "A 1.2 answer that rejected, reveals its reviewer and states false: the statement is read whatever the verdict.", answer({ verdict: "rejected", revealed: REVIEWER, named: false }), verified(["reviewer_named_misstated"]));
+  add(g, "policy-answer-misstated", "A 1.2 answer a policy decided, which reveals its reviewer and states false: the statement is read whatever the actor.", answer({ revealed: REVIEWER, named: false, change: (r) => (r.metadata.approval.actor = "policy") }), verified(["reviewer_named_misstated"]));
+  add(g, "model-answer-misstated", "A 1.2 answer a model decided, which reveals a null reviewer and states true.", answer({ revealed: null, named: true, change: (r) => (r.metadata.approval.actor = "model") }), verified(["reviewer_named_misstated"]));
   add(g, "misstated-and-scrubbed-in-step-order", "A 1.2 answer with a scrubbed content that reveals its reviewer and states false: the findings in step 6's order.", answer({ revealed: REVIEWER, named: false, scrubbed: true }), verified(["content_scrubbed", "reviewer_named_misstated"]));
   add(g, "revealed-reviewer-under-1.1", "A 1.1 answer that reveals its reviewer: it states nothing, so nothing is compared.", answer({ version: V11, revealed: REVIEWER }), verified());
   add(g, "statement-missing", "A 1.2 answer that does not state whether it names a reviewer: every 1.2 answer states it.", answer({ change: (r) => delete r.metadata.approval.reviewer_named }), failed("missing_field", AT));
