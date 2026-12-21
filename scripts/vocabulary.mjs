@@ -8,11 +8,21 @@ export const EVENT_SCHEMA = "sanning.agent/1";
 // reads both versions, each against its own schemas: a 1.0 record that carries a field 1.1 adds reads
 // unknown_field, as it always did.
 export const EVENT_SCHEMA_1_1 = "sanning.agent/1.1";
-export const VERSIONS = [EVENT_SCHEMA, EVENT_SCHEMA_1_1];
-/** The directory of a version's schemas under schemas/sanning.agent/: "1" or "1.1". */
+// Version 1.2 adds two statements a control can read in standard: whether a linked tool call ran with
+// the arguments its answer allowed, and whether an answer names a reviewer (agent-events.md sections
+// 5.4 and 5.6, and section 10, steps 6 and 7l).
+export const EVENT_SCHEMA_1_2 = "sanning.agent/1.2";
+export const VERSIONS = [EVENT_SCHEMA, EVENT_SCHEMA_1_1, EVENT_SCHEMA_1_2];
+/** The directory of a version's schemas under schemas/sanning.agent/: "1", "1.1" or "1.2". */
 export function versionDir(version) {
   return version.slice("sanning.agent/".length);
 }
+/** Whether `version` is `since` or a later minor this vocabulary defines: a minor keeps what the ones before it add. */
+export function since(version, first) {
+  return VERSIONS.includes(version) && VERSIONS.indexOf(version) >= VERSIONS.indexOf(first);
+}
+// The three values of approval.arguments_match (agent-events.md section 5.4).
+export const ARGUMENTS_MATCH = ["matched", "mismatched", "unbound"];
 // sanning.agent/<major> or sanning.agent/<major>.<minor>, each a decimal with no leading zero and
 // at least 1. Minor 0 is written as the bare major, so sanning.agent/1.0 is not a spelling.
 export const EVENT_SCHEMA_RE = /^sanning\.agent\/[1-9][0-9]{0,8}(\.[1-9][0-9]{0,8})?$/;
@@ -384,7 +394,7 @@ function runTree(type, version) {
     c.handoff_event_id = leaf(C("event_id"));
   }
   // 1.1: the answer that let this tool call run (agent-events.md section 5.6).
-  if (version === EVENT_SCHEMA_1_1 && type === "agent.tool_call.started") c.approval_event_id = leaf(C("event_id"));
+  if (since(version, EVENT_SCHEMA_1_1) && type === "agent.tool_call.started") c.approval_event_id = leaf(C("event_id"));
   // agent.run_opened states both by const, so the rule would only repeat the error there.
   return obj(c, { req: true, extra: type === "agent.run_opened" ? undefined : HEAD_RULE });
 }
@@ -436,9 +446,9 @@ function genAiTree(type, version) {
   }
   // 1.1: the tool an approval is about, by name. Required on an answer that allows an action, in
   // clear or hidden, which step 5 reads (agent-events.md section 10).
-  if (version === EVENT_SCHEMA_1_1 && kind === "approval") c.tool = obj({ name: leaf(C("text"), { hide: true }) });
+  if (since(version, EVENT_SCHEMA_1_1) && kind === "approval") c.tool = obj({ name: leaf(C("text"), { hide: true }) });
   // 1.1: the data source a retrieval reads, as the GenAI system names it (agent-events.md section 5.5).
-  if (version === EVENT_SCHEMA_1_1 && kind === "retrieval") c.data_source = obj({ id: leaf(C("text"), { hide: true }) });
+  if (since(version, EVENT_SCHEMA_1_1) && kind === "retrieval") c.data_source = obj({ id: leaf(C("text"), { hide: true }) });
   if (type === "agent.retrieval.started") {
     c.retrieval = obj({ query: obj({ text: leaf(C("string"), { reveal: true }) }) });
   }
@@ -498,7 +508,7 @@ function metadataTree(type, version = EVENT_SCHEMA) {
       subject_event_id: leaf(C("event_id"), REQ),
     };
     // 1.1: SHA-256 of the JCS bytes of the arguments the approval is about.
-    if (version === EVENT_SCHEMA_1_1) a.arguments_hash = leaf(C("sha256"));
+    if (since(version, EVENT_SCHEMA_1_1)) a.arguments_hash = leaf(C("sha256"));
     if (type === "agent.approval.requested") {
       a.action = leaf(C("any"), { reveal: true });
     } else {
@@ -506,8 +516,15 @@ function metadataTree(type, version = EVENT_SCHEMA) {
       a.reviewer = leaf(C("any"), { reveal: true });
       a.notes = leaf(C("any"), { reveal: true });
       a.edited_action = leaf(C("any"), { reveal: true });
+      // 1.2: whether the answer names a reviewer, the app's word, on every answer (section 5.6).
+      if (since(version, EVENT_SCHEMA_1_2)) a.reviewer_named = leaf({ type: "boolean" }, REQ);
     }
     m.approval = obj(a, REQ);
+  }
+  // 1.2: on a start that names its answer, whether the call ran with the arguments the answer allowed.
+  // Present exactly when run.approval_event_id is, which step 5 reads (agent-events.md section 10).
+  if (since(version, EVENT_SCHEMA_1_2) && type === "agent.tool_call.started") {
+    m.approval = obj({ arguments_match: leaf({ enum: ARGUMENTS_MATCH }, REQ) });
   }
   if (kind === "handoff") {
     const h = { parts: leaf(C("uint"), REQ), file_parts: leaf(C("uint"), REQ) };

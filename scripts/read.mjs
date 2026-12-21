@@ -62,7 +62,9 @@ const RAN = new Set(["completed", "failed"]);
 // Step 7k: the verdicts that let an action run, as the request asked or as the edit says.
 const ALLOWS = new Set(["approved", "edited"]);
 // The versions from which an approval that allows an action names its tool (step 5).
-const NAMES_THE_TOOL = new Set(["sanning.agent/1.1"]);
+const NAMES_THE_TOOL = new Set(["sanning.agent/1.1", "sanning.agent/1.2"]);
+// The versions from which a tool call start that names its answer states the arguments match (step 5).
+const STATES_THE_MATCH = new Set(["sanning.agent/1.2"]);
 // The two reasons that read incomplete: a check that could not be completed. Every other reason reads
 // failed, with the reason kind nonconforming.
 const INCOMPLETE = new Set(["event_schema_unknown", "listed_record_absent"]);
@@ -72,7 +74,7 @@ const SCHEMA_REASONS = ["unknown_field", "missing_field", "bad_value"];
 
 /**
  * Load the schemas of every version under `root` (schemas/sanning.agent: one directory per version,
- * "1" and "1.1") and return a reader.
+ * "1", "1.1" and "1.2") and return a reader.
  */
 export function createReader(root) {
   const ajv = new Ajv2020({ allErrors: true, strict: true });
@@ -190,10 +192,23 @@ export function createReader(root) {
     if ((allows || linked) && !present(meta, "gen_ai.tool.name") && ctx.hidden?.["gen_ai.tool.name"] === undefined) {
       return failed("missing_field", "/metadata/gen_ai/tool/name");
     }
+    // 1.2: a tool start that names its answer states the arguments match, and only such a start does:
+    // the two are present together, else missing_field at the one that is absent.
+    if (type === "agent.tool_call.started") {
+      const stated = meta.approval?.arguments_match !== undefined;
+      if (linked && !stated && STATES_THE_MATCH.has(version)) return failed("missing_field", "/metadata/approval/arguments_match");
+      if (!linked && stated) return failed("missing_field", "/metadata/run/approval_event_id");
+    }
     // Step 6: verified, with the findings a reader shows.
     const findings = [];
     if (meta.run.plumbing === true) findings.push("plumbing");
     if (ctx.content_scrubbed === true) findings.push("content_scrubbed");
+    // 1.2: an answer's statement that it names a reviewer, against the reviewer it reveals. A revealed
+    // null names no one. Where the reviewer is not revealed, only a holder of the content can check.
+    const named = meta.approval?.reviewer_named;
+    if (type === "agent.approval.resolved" && named !== undefined && present(meta, "approval.reviewer")) {
+      if (named !== (meta.approval.reviewer !== null)) findings.push("reviewer_named_misstated");
+    }
     return { verdict: "verified", findings };
   }
 
@@ -368,6 +383,15 @@ export function createReader(root) {
       if (other) findings.push("ran_other_than_approved");
       if (again) findings.push("ran_more_than_once");
     }
+    // Step 7l: a start's stated arguments match, against each answer its link names that this key
+    // signed and the verifier holds. A value no held answer gives is a finding, never a reason: the
+    // statement is the agent's word, and a verifier that does not hold the answer cannot check it.
+    const stated = type === "agent.tool_call.started" ? record.metadata.approval?.arguments_match : undefined;
+    if (stated !== undefined) {
+      if (answersTo(run.approval_event_id, key, peers).some((answer) => argumentsMatch(answer.record, record) !== stated)) {
+        findings.push("arguments_match_misstated");
+      }
+    }
     return reading(reasons, findings);
   }
 
@@ -413,6 +437,16 @@ function reading(reasons, findings) {
   const verdict = reasons.some((r) => !INCOMPLETE.has(r.reason)) ? "failed" : "incomplete";
   const first = reasons.find((r) => (verdict === "incomplete") === INCOMPLETE.has(r.reason));
   return { verdict, reason: first.reason, at: first.at, reasons, findings };
+}
+
+/**
+ * Step 7l: the arguments match an answer gives a start: unbound when the answer carries no arguments
+ * hash, else matched when that hash is the start's content hash, whatever the verdict, else mismatched.
+ */
+function argumentsMatch(answer, start) {
+  const hash = answer.metadata.approval.arguments_hash;
+  if (hash === undefined) return "unbound";
+  return hash === start.event.content_hash ? "matched" : "mismatched";
 }
 
 /** Step 7a: one candidate start, under the end's key, graded against the end. undefined when it is the end's start. */

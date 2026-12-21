@@ -77,6 +77,7 @@ for (const v of readdirSync(SCHEMA_ROOT)) {
   for (const f of readdirSync(join(SCHEMA_ROOT, v))) ajv.addSchema(JSON.parse(readFileSync(join(SCHEMA_ROOT, v, f), "utf8")));
 }
 const SCHEMA_REASONS = new Set(["unknown_field", "missing_field", "bad_value"]);
+const STEP_FIVE_MISSING = new Set(["/metadata/gen_ai/tool/name", "/metadata/approval/arguments_match", "/metadata/run/approval_event_id"]);
 
 let count = 0;
 for (const group of readdirSync(CASES)) {
@@ -103,15 +104,15 @@ for (const group of readdirSync(CASES)) {
     }
     if (valid !== expected.valid) fail(`${id}: valid is ${expected.valid}, the record alone reads ${alone.verdict}`);
 
-    // A record outside this vocabulary has no schema here: step 1 reads its salt. The one schema
-    // reason step 5 gives, the tool name an approval link requires (missing_field), is read with the
-    // schema passing.
+    // A record outside this vocabulary has no schema here: step 1 reads its salt. The schema reason
+    // step 5 gives (missing_field), for the tool name an approval link requires and for the link and
+    // the arguments match a 1.2 start carries together, is read with the schema passing.
     const version = subject.record.extras?.event_schema;
     if (SCHEMA_REASONS.has(expected.reason) && AGENT_TYPES.includes(subject.record.event_type) && VERSIONS.includes(version)) {
       const v = ajv.getSchema(`https://sanning.io/specs/schemas/${version}/${subject.record.event_type}.json`);
       v(subject.record);
       const n = (v.errors ?? []).length;
-      const stepFive = n === 0 && expected.reason === "missing_field" && expected.at === "/metadata/gen_ai/tool/name";
+      const stepFive = n === 0 && expected.reason === "missing_field" && STEP_FIVE_MISSING.has(expected.at);
       if (!stepFive && (group === "precedence" ? n < 2 : n !== 1)) {
         fail(`${id}: ${group === "precedence" ? "a precedence case must fail on at least two errors" : "a schema case must fail on exactly one error"}, got ${JSON.stringify(v.errors)}`);
       }
@@ -189,7 +190,7 @@ function deref(s) {
 function fixedFormat(s0) {
   const s = deref(s0);
   if ("const" in s || "enum" in s) return true;
-  if (s.type === "integer") return true;
+  if (s.type === "integer" || s.type === "boolean") return true;
   if (s.type === "array") return Number.isInteger(s.maxItems) && fixedFormat(s.items);
   if (s.type === "object") {
     return s.additionalProperties === false && Object.values(s.properties ?? {}).every(fixedFormat);
@@ -285,6 +286,8 @@ for (const code of [
   "ran_more_than_once",
   "seq_gap",
   "closing_not_held",
+  "reviewer_named_misstated",
+  "arguments_match_misstated",
 ]) {
   wanted.add(code);
 }
