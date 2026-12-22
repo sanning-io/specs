@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2 (proposed, waits for ratification)
+## 1.2 (ratified 2026-12-22, published 2026-12-22)
 
 A minor version: it adds, and every 1.0 and 1.1 record reads as before.
 
@@ -10,7 +10,7 @@ A minor version: it adds, and every 1.0 and 1.1 record reads as before.
 - Step 7l and the finding `arguments_match_misstated`: a verifier that holds the answer gives the match again from the two hashes and the two modes. Step 6 and the finding `reviewer_named_misstated`: a revealed reviewer checks the statement. Neither finding moves a verdict.
 - One schema directory per version: [`schemas/sanning.agent/1.2/`](schemas/sanning.agent/1.2/), with `1/` and `1.1/` unchanged. 936 cases. `event-schema/unknown-minor` and `event-schema/unknown-minor-new-type` now name `sanning.agent/1.3`, because 1.2 is known.
 
-## 1.1 (proposed, waits for ratification)
+## 1.1 (published 2026-12-10)
 
 A minor version: it adds, and a 1.0 record reads as before.
 

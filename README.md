@@ -70,7 +70,7 @@ npm run mutate     # 315 alternative readings, each caught by at least one case
 
 ## Status
 
-`sanning.agent/1` is version 1.2, with 936 cases. Version 1.1 links a tool call start to the approval answer that let it run and names the data source a retrieval reads. Version 1.2, proposed, adds two statements a reader of `standard` data can read without the content: whether a linked tool call ran with the arguments its answer names by hash, where the two are in one data mode, and whether an answer names a reviewer. A verifier reads every 1.0 and 1.1 record as before. A change to a schema or to a case's reading is a new version. [`CHANGELOG.md`](CHANGELOG.md) lists the releases.
+`sanning.agent/1` is version 1.2, with 936 cases. Version 1.1 links a tool call start to the approval answer that let it run and names the data source a retrieval reads. Version 1.2 adds two statements a reader of `standard` data can read without the content: whether a linked tool call ran with the arguments its answer names by hash, where the two are in one data mode, and whether an answer names a reviewer. A verifier reads every 1.0 and 1.1 record as before. A change to a schema or to a case's reading is a new version. [`CHANGELOG.md`](CHANGELOG.md) lists the releases.
 
 ## License
 
