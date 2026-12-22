@@ -2972,6 +2972,10 @@
     "about": "A second start under this key names the same answer from another invocation, and ran: a run under one answer counts from any invocation."
   },
   {
+    "case": "approval-link/answer-in-another-conversation",
+    "about": "The answer under the start's link was written in an earlier invocation and names another conversation than the call, and the start ran other arguments than it approved: the link names the answer, so it is read whatever conversation it names."
+  },
+  {
     "case": "approval-link/one-start-ended-twice",
     "about": "One start that names the answer, and two ends of it that ran: two ends of one start are step 7b's ended_more_than_once, on the start, not a second run."
   },
@@ -3638,6 +3642,14 @@
   {
     "case": "reviewer-named/revealed-empty-string-states-true",
     "about": "A 1.2 answer that reveals the empty string as its reviewer and states true: any value but null names a reviewer."
+  },
+  {
+    "case": "reviewer-named/revealed-false-states-true",
+    "about": "A 1.2 answer that reveals false as its reviewer and states true: any value but null names a reviewer, false included."
+  },
+  {
+    "case": "reviewer-named/revealed-empty-object-states-true",
+    "about": "A 1.2 answer that reveals an empty object as its reviewer and states true: any value but null names a reviewer, an empty object included."
   },
   {
     "case": "reviewer-named/refusal-revealed-reviewer-states-false",

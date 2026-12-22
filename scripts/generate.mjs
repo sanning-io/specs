@@ -1874,7 +1874,13 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
     r.metadata.run.root_run_id = eid("run/link/another-invocation");
     r.metadata.run.parent_run_id = eid("run/link/another-invocation");
   } })]);
-  const secondEnd = linkEnd({ eventId: eid("event/link/second-end-of-one-start"), change: (r) => (r.metadata.run.seq = 8) });
+  const conversation = (id) => (r) => setPath(r.metadata, "gen_ai.conversation.id", id);
+  run("answer-in-another-conversation", "The answer under the start's link was written in an earlier invocation and names another conversation than the call, and the start ran other arguments than it approved: the link names the answer, so it is read whatever conversation it names.", linkEnd({ change: conversation("thread-0001") }), ["ran_other_than_approved"], [linkStart({ args: OTHER_ARGS, change: conversation("thread-0001") }), linkAnswer({ change: (r) => {
+    r.metadata.run.root_run_id = eid("run/link/paused-invocation");
+    r.metadata.run.parent_run_id = eid("run/link/paused-invocation");
+    conversation("thread-0002")(r);
+  } })]);
+  const secondEnd =linkEnd({ eventId: eid("event/link/second-end-of-one-start"), change: (r) => (r.metadata.run.seq = 8) });
   run("one-start-ended-twice", "One start that names the answer, and two ends of it that ran: two ends of one start are step 7b's ended_more_than_once, on the start, not a second run.", linkEnd(), [], [linkStart(), linkAnswer(), secondEnd]);
   run("ran-twice-after-rejected", "Two starts name one rejection, and both ran.", linkEnd(), ["ran_after_refusal", "ran_more_than_once"], [linkStart(), linkAnswer({ verdict: "rejected" }), ...secondRun()]);
   run("ran-twice-another-tool", "Two starts name one approval of refund_claim, and both ran pay_claim: the findings in their order.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved", "ran_more_than_once"], [linkStart({ tool: "pay_claim" }), linkAnswer(), ...secondRun()]);
@@ -2269,6 +2275,8 @@ for (const mode of MODES) {
   add(g, "revealed-null-states-false", "A 1.2 answer that reveals a null reviewer and states false: a revealed null names no one.", answer({ revealed: null }), verified());
   add(g, "revealed-null-states-true", "A 1.2 answer that reveals a null reviewer and states true.", answer({ revealed: null, named: true }), verified(["reviewer_named_misstated"]));
   add(g, "revealed-empty-string-states-true", "A 1.2 answer that reveals the empty string as its reviewer and states true: any value but null names a reviewer.", answer({ revealed: "" }), verified());
+  add(g, "revealed-false-states-true", "A 1.2 answer that reveals false as its reviewer and states true: any value but null names a reviewer, false included.", answer({ revealed: false }), verified());
+  add(g, "revealed-empty-object-states-true", "A 1.2 answer that reveals an empty object as its reviewer and states true: any value but null names a reviewer, an empty object included.", answer({ revealed: {} }), verified());
   add(g, "refusal-revealed-reviewer-states-false", "A 1.2 answer that rejected, reveals its reviewer and states false: the statement is read whatever the verdict.", answer({ verdict: "rejected", revealed: REVIEWER, named: false }), verified(["reviewer_named_misstated"]));
   add(g, "policy-answer-misstated", "A 1.2 answer a policy decided, which reveals its reviewer and states false: the statement is read whatever the actor.", answer({ revealed: REVIEWER, named: false, change: (r) => (r.metadata.approval.actor = "policy") }), verified(["reviewer_named_misstated"]));
   add(g, "model-answer-misstated", "A 1.2 answer a model decided, which reveals a null reviewer and states true.", answer({ revealed: null, named: true, change: (r) => (r.metadata.approval.actor = "model") }), verified(["reviewer_named_misstated"]));

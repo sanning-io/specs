@@ -8,7 +8,7 @@ A minor version: it adds, and every 1.0 and 1.1 record reads as before.
 - `approval.reviewer_named` on `agent.approval.resolved`: `true` exactly when the answer's content holds any reviewer but `null`, whatever the actor. Required on every 1.2 answer. It is the app's word that a reviewer was named, not proof of who reviewed.
 - Both are in the `standard` row: fixed formats, neither a hash nor a length of content. Section 7 says what each tells Sanning.
 - Step 7l and the finding `arguments_match_misstated`: a verifier that holds the answer gives the match again from the two hashes and the two modes. Step 6 and the finding `reviewer_named_misstated`: a revealed reviewer checks the statement. Neither finding moves a verdict.
-- One schema directory per version: [`schemas/sanning.agent/1.2/`](schemas/sanning.agent/1.2/), with `1/` and `1.1/` unchanged. 933 cases. `event-schema/unknown-minor` and `event-schema/unknown-minor-new-type` now name `sanning.agent/1.3`, because 1.2 is known.
+- One schema directory per version: [`schemas/sanning.agent/1.2/`](schemas/sanning.agent/1.2/), with `1/` and `1.1/` unchanged. 936 cases. `event-schema/unknown-minor` and `event-schema/unknown-minor-new-type` now name `sanning.agent/1.3`, because 1.2 is known.
 
 ## 1.1 (proposed, waits for ratification)
 
