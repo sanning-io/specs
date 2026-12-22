@@ -1,6 +1,16 @@
 # Changelog
 
-## 1.1 (proposed, waits for ratification)
+## 1.2 (ratified 2026-12-22, published 2026-12-22)
+
+A minor version: it adds, and every 1.0 and 1.1 record reads as before.
+
+- `approval.arguments_match` on `agent.tool_call.started`: `matched`, `mismatched` or `unbound`, whether the call ran with the arguments its answer names by hash, made from the answer's `approval.arguments_hash` and the start's `event.content_hash`. `matched` says only that the two hashes are equal, whatever the verdict and the tool. It is `unbound` where the start and the answer state different data modes, so the field never relates a hash across two modes. Present exactly when the start carries `run.approval_event_id`: a start with one and not the other reads `missing_field` at step 5, at the one that is absent.
+- `approval.reviewer_named` on `agent.approval.resolved`: `true` exactly when the answer's content holds any reviewer but `null`, whatever the actor. Required on every 1.2 answer. It is the app's word that a reviewer was named, not proof of who reviewed.
+- Both are in the `standard` row: fixed formats, neither a hash nor a length of content. Section 7 says what each tells Sanning.
+- Step 7l and the finding `arguments_match_misstated`: a verifier that holds the answer gives the match again from the two hashes and the two modes. Step 6 and the finding `reviewer_named_misstated`: a revealed reviewer checks the statement. Neither finding moves a verdict.
+- One schema directory per version: [`schemas/sanning.agent/1.2/`](schemas/sanning.agent/1.2/), with `1/` and `1.1/` unchanged. 936 cases. `event-schema/unknown-minor` and `event-schema/unknown-minor-new-type` now name `sanning.agent/1.3`, because 1.2 is known.
+
+## 1.1 (published 2026-12-10)
 
 A minor version: it adds, and a 1.0 record reads as before.
 

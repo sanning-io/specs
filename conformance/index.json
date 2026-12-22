@@ -1317,7 +1317,7 @@
   },
   {
     "case": "event-schema/unknown-minor",
-    "about": "sanning.agent/1.2, a later minor this reader does not know: incomplete, never verified."
+    "about": "sanning.agent/1.3, a later minor this reader does not know: incomplete, never verified."
   },
   {
     "case": "event-schema/missing",
@@ -1353,7 +1353,7 @@
   },
   {
     "case": "event-schema/unknown-minor-new-type",
-    "about": "agent.memory.read under sanning.agent/1.2: a type a later minor adds reads incomplete, never failed, because the version is read before the type."
+    "about": "agent.memory.read under sanning.agent/1.3: a type a later minor adds reads incomplete, never failed, because the version is read before the type."
   },
   {
     "case": "event-schema/unknown-major-new-type",
@@ -2972,6 +2972,10 @@
     "about": "A second start under this key names the same answer from another invocation, and ran: a run under one answer counts from any invocation."
   },
   {
+    "case": "approval-link/answer-in-another-conversation",
+    "about": "The answer under the start's link was written in an earlier invocation and names another conversation than the call, and the start ran other arguments than it approved: the link names the answer, so it is read whatever conversation it names."
+  },
+  {
     "case": "approval-link/one-start-ended-twice",
     "about": "One start that names the answer, and two ends of it that ran: two ends of one start are step 7b's ended_more_than_once, on the start, not a second run."
   },
@@ -3202,5 +3206,541 @@
   {
     "case": "cross-version/end-1.1-refusal-1.0",
     "about": "A 1.1 end that ran, beside a sanning.agent/1 rejection of its start: step 7h reads across versions."
+  },
+  {
+    "case": "valid/agent.run_opened-1.2-required-only",
+    "about": "An agent.run_opened record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.run_opened-1.2-every-field",
+    "about": "An agent.run_opened record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.run_closed-1.2-required-only",
+    "about": "An agent.run_closed record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.run_closed-1.2-every-field",
+    "about": "An agent.run_closed record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.step.started-1.2-required-only",
+    "about": "An agent.step.started record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.step.started-1.2-every-field",
+    "about": "An agent.step.started record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.step.ended-1.2-required-only",
+    "about": "An agent.step.ended record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.step.ended-1.2-every-field",
+    "about": "An agent.step.ended record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.model_call.started-1.2-required-only",
+    "about": "An agent.model_call.started record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.model_call.started-1.2-every-field",
+    "about": "An agent.model_call.started record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.model_call.ended-1.2-required-only",
+    "about": "An agent.model_call.ended record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.model_call.ended-1.2-every-field",
+    "about": "An agent.model_call.ended record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.tool_call.started-1.2-required-only",
+    "about": "An agent.tool_call.started record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.tool_call.started-1.2-every-field",
+    "about": "An agent.tool_call.started record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.tool_call.ended-1.2-required-only",
+    "about": "An agent.tool_call.ended record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.tool_call.ended-1.2-every-field",
+    "about": "An agent.tool_call.ended record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.retrieval.started-1.2-required-only",
+    "about": "An agent.retrieval.started record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.retrieval.started-1.2-every-field",
+    "about": "An agent.retrieval.started record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.retrieval.ended-1.2-required-only",
+    "about": "An agent.retrieval.ended record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.retrieval.ended-1.2-every-field",
+    "about": "An agent.retrieval.ended record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.approval.requested-1.2-required-only",
+    "about": "An agent.approval.requested record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.approval.requested-1.2-every-field",
+    "about": "An agent.approval.requested record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.approval.resolved-1.2-required-only",
+    "about": "An agent.approval.resolved record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.approval.resolved-1.2-every-field",
+    "about": "An agent.approval.resolved record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.handoff.sent-1.2-required-only",
+    "about": "An agent.handoff.sent record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.handoff.sent-1.2-every-field",
+    "about": "An agent.handoff.sent record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.handoff.received-1.2-required-only",
+    "about": "An agent.handoff.received record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.handoff.received-1.2-every-field",
+    "about": "An agent.handoff.received record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.decision-1.2-required-only",
+    "about": "An agent.decision record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.decision-1.2-every-field",
+    "about": "An agent.decision record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.custom-1.2-required-only",
+    "about": "An agent.custom record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.custom-1.2-every-field",
+    "about": "An agent.custom record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.file-1.2-required-only",
+    "about": "An agent.file record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.file-1.2-every-field",
+    "about": "An agent.file record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.error-1.2-required-only",
+    "about": "An agent.error record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.error-1.2-every-field",
+    "about": "An agent.error record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "valid/agent.step.occurred-1.2-required-only",
+    "about": "An agent.step.occurred record under sanning.agent/1.2 with only its required fields."
+  },
+  {
+    "case": "valid/agent.step.occurred-1.2-every-field",
+    "about": "An agent.step.occurred record under sanning.agent/1.2 with every field it can carry, revealed fields listed."
+  },
+  {
+    "case": "data-mode/private-1.2-linked-start",
+    "about": "A 1.2 tool call start that names its answer and states the arguments match, in private mode: the match is one of three words, so it reaches Sanning from standard, and the content hash only in full."
+  },
+  {
+    "case": "data-mode/private-1.2-answer",
+    "about": "A 1.2 answer that states it names a reviewer, in private mode: the statement reaches Sanning from standard, the reviewer only in full."
+  },
+  {
+    "case": "data-mode/standard-1.2-linked-start",
+    "about": "A 1.2 tool call start that names its answer and states the arguments match, in standard mode: the match is one of three words, so it reaches Sanning from standard, and the content hash only in full."
+  },
+  {
+    "case": "data-mode/standard-1.2-answer",
+    "about": "A 1.2 answer that states it names a reviewer, in standard mode: the statement reaches Sanning from standard, the reviewer only in full."
+  },
+  {
+    "case": "data-mode/full-1.2-linked-start",
+    "about": "A 1.2 tool call start that names its answer and states the arguments match, in full mode: the match is one of three words, so it reaches Sanning from standard, and the content hash only in full."
+  },
+  {
+    "case": "data-mode/full-1.2-answer",
+    "about": "A 1.2 answer that states it names a reviewer, in full mode: the statement reaches Sanning from standard, the reviewer only in full."
+  },
+  {
+    "case": "arguments-match/start-states-matched",
+    "about": "A 1.2 tool call start that names its answer and states matched, read on its own: the statement is the agent's word until a verifier holds the answer."
+  },
+  {
+    "case": "arguments-match/start-states-mismatched",
+    "about": "A 1.2 tool call start that names its answer and states mismatched, read on its own: the statement is the agent's word until a verifier holds the answer."
+  },
+  {
+    "case": "arguments-match/start-states-unbound",
+    "about": "A 1.2 tool call start that names its answer and states unbound, read on its own: the statement is the agent's word until a verifier holds the answer."
+  },
+  {
+    "case": "arguments-match/linked-start-states-nothing",
+    "about": "A 1.2 tool call start that names its answer and states no arguments match: a 1.2 start that names its answer states it."
+  },
+  {
+    "case": "arguments-match/approval-object-empty",
+    "about": "A 1.2 linked start whose approval object is empty: the object holds the arguments match, and it is absent."
+  },
+  {
+    "case": "arguments-match/match-without-a-link",
+    "about": "A 1.2 tool call start that states the arguments match and names no answer: the statement is present only beside the link, and the link is what is missing."
+  },
+  {
+    "case": "arguments-match/unlinked-start-states-nothing",
+    "about": "A 1.2 tool call start that names no answer and states no arguments match."
+  },
+  {
+    "case": "arguments-match/match-under-1.1",
+    "about": "A 1.1 tool call start that names its answer and states the arguments match: the field is not in the 1.1 schema."
+  },
+  {
+    "case": "arguments-match/match-not-a-value",
+    "about": "A 1.2 linked start that states match, which is not one of the three values."
+  },
+  {
+    "case": "arguments-match/match-upper-case",
+    "about": "A 1.2 linked start that states MATCHED: the values compare exactly."
+  },
+  {
+    "case": "arguments-match/match-null",
+    "about": "A 1.2 linked start that states null: a start that names its answer states one of the three values."
+  },
+  {
+    "case": "arguments-match/match-a-boolean",
+    "about": "A 1.2 linked start that states true: the match has three values, not two."
+  },
+  {
+    "case": "arguments-match/match-unknown-member",
+    "about": "A 1.2 linked start with an unknown member beside the arguments match."
+  },
+  {
+    "case": "arguments-match/match-on-an-end",
+    "about": "A 1.2 tool call end that states the arguments match: the statement is on the start."
+  },
+  {
+    "case": "arguments-match/match-hidden",
+    "about": "A 1.2 linked start that lists the arguments match in context.hidden: a fixed format is never hidden."
+  },
+  {
+    "case": "precedence/tool-name-before-arguments-match",
+    "about": "A 1.2 start that names its answer, and neither names the tool nor states the arguments match: the tool-name rule is read first."
+  },
+  {
+    "case": "precedence/capture-before-arguments-match",
+    "about": "A 1.2 start that names its answer, states no arguments match, and carries a cannot-capture list off the first record: capture_not_at_head is read first."
+  },
+  {
+    "case": "arguments-match/states-matched-truly",
+    "about": "A 1.2 start that states matched, read with its answer and its end: the answer's arguments hash is the start's content hash, so the answer gives matched."
+  },
+  {
+    "case": "arguments-match/states-mismatched-answer-gives-matched",
+    "about": "A 1.2 start that states mismatched, read with its answer and its end: the answer's arguments hash is the start's content hash, so the answer gives matched, and the statement is not what the answer gives."
+  },
+  {
+    "case": "arguments-match/states-unbound-answer-gives-matched",
+    "about": "A 1.2 start that states unbound, read with its answer and its end: the answer's arguments hash is the start's content hash, so the answer gives matched, and the statement is not what the answer gives."
+  },
+  {
+    "case": "arguments-match/states-matched-answer-gives-mismatched",
+    "about": "A 1.2 start that states matched, read with its answer and its end: the answer's arguments hash is another value than the start's content hash, so the answer gives mismatched, and the statement is not what the answer gives."
+  },
+  {
+    "case": "arguments-match/states-mismatched-truly",
+    "about": "A 1.2 start that states mismatched, read with its answer and its end: the answer's arguments hash is another value than the start's content hash, so the answer gives mismatched."
+  },
+  {
+    "case": "arguments-match/states-unbound-answer-gives-mismatched",
+    "about": "A 1.2 start that states unbound, read with its answer and its end: the answer's arguments hash is another value than the start's content hash, so the answer gives mismatched, and the statement is not what the answer gives."
+  },
+  {
+    "case": "arguments-match/states-matched-answer-gives-unbound",
+    "about": "A 1.2 start that states matched, read with its answer and its end: the answer carries no arguments hash, so the answer gives unbound, and the statement is not what the answer gives."
+  },
+  {
+    "case": "arguments-match/states-mismatched-answer-gives-unbound",
+    "about": "A 1.2 start that states mismatched, read with its answer and its end: the answer carries no arguments hash, so the answer gives unbound, and the statement is not what the answer gives."
+  },
+  {
+    "case": "arguments-match/states-unbound-truly",
+    "about": "A 1.2 start that states unbound, read with its answer and its end: the answer carries no arguments hash, so the answer gives unbound."
+  },
+  {
+    "case": "arguments-match/answer-not-held",
+    "about": "A 1.2 start that states matched and ran other arguments, read without its answer: nothing to check the statement against, so no finding."
+  },
+  {
+    "case": "arguments-match/answer-under-another-key",
+    "about": "The only record under the answer's event_id was signed by another key: it is not this agent's answer."
+  },
+  {
+    "case": "arguments-match/answer-that-fails",
+    "about": "The only record under the answer's event_id does not itself verify: it answers nothing."
+  },
+  {
+    "case": "arguments-match/answer-named-by-subject-not-by-link",
+    "about": "The start names an answer the verifier does not hold, beside another answer whose subject is this start and whose arguments differ: 7l reads the start's link, never an answer's subject."
+  },
+  {
+    "case": "arguments-match/link-names-a-request",
+    "about": "The start's link names a held request with other arguments, not an answer: a link names an answer, so nothing is read."
+  },
+  {
+    "case": "arguments-match/answer-key-in-upper-case",
+    "about": "The answer's envelope key is in upper case, and its arguments differ from the start's: a key compares as a key."
+  },
+  {
+    "case": "arguments-match/start-key-in-upper-case",
+    "about": "The start's envelope key is in upper case, and the answer's arguments differ from the start's."
+  },
+  {
+    "case": "arguments-match/answer-in-another-invocation",
+    "about": "The answer was written in an earlier invocation, before a resume, and its arguments differ: an answer counts from any invocation."
+  },
+  {
+    "case": "arguments-match/edited-answer-matched",
+    "about": "The answer edited the call, and the start ran the edit's arguments and states matched: the edit is what the answer allowed."
+  },
+  {
+    "case": "arguments-match/refusal-with-the-arguments-hash-matched",
+    "about": "The answer rejected, carries the arguments hash of the call it refused, and the start ran those arguments and states matched: the match compares the hashes, whatever the verdict."
+  },
+  {
+    "case": "arguments-match/refusal-without-a-hash-states-matched",
+    "about": "The answer rejected and carries no arguments hash, and the start states matched: the answer gives unbound."
+  },
+  {
+    "case": "arguments-match/two-answers-one-disagrees",
+    "about": "Two held answers under the link, one with the start's arguments and one with others, and the start states matched: one of them gives mismatched."
+  },
+  {
+    "case": "arguments-match/two-answers-one-disagrees-other-order",
+    "about": "The same two answers held in the other order: every answer under the link is read, not the last one held."
+  },
+  {
+    "case": "arguments-match/two-answers-both-disagree",
+    "about": "Two held answers under the link, one with other arguments and one with no arguments hash, and the start states matched: both disagree, and the finding is made once."
+  },
+  {
+    "case": "arguments-match/answer-names-another-tool-states-matched",
+    "about": "The answer allowed another tool with the start's arguments, and the start states matched: the match compares the arguments only, never the tool."
+  },
+  {
+    "case": "arguments-match/answer-names-another-tool-states-mismatched",
+    "about": "The answer allowed another tool with the start's arguments, and the start states mismatched: the answer gives matched, so the statement is not what it gives."
+  },
+  {
+    "case": "arguments-match/responded-with-the-arguments-hash-matched",
+    "about": "The answer responded, carries the arguments hash of the call it refused, and the start ran those arguments and states matched: a responded answer with a hash gives a value as any answer does."
+  },
+  {
+    "case": "arguments-match/answer-in-another-conversation",
+    "about": "The answer under the link names another conversation than the start, and its arguments differ: the link names the answer, so it is read whatever conversation it names."
+  },
+  {
+    "case": "arguments-match/start-private-answer-private-states-matched",
+    "about": "A start in private mode that states matched, and its answer, in private mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide."
+  },
+  {
+    "case": "arguments-match/start-private-answer-standard-states-unbound",
+    "about": "A start in private mode that states unbound, and its answer, in standard mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-private-answer-full-states-unbound",
+    "about": "A start in private mode that states unbound, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-private-states-unbound",
+    "about": "A start in standard mode that states unbound, and its answer, in private mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-standard-states-matched",
+    "about": "A start in standard mode that states matched, and its answer, in standard mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-full-states-unbound",
+    "about": "A start in standard mode that states unbound, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-full-answer-private-states-unbound",
+    "about": "A start in full mode that states unbound, and its answer, in private mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-full-answer-standard-states-unbound",
+    "about": "A start in full mode that states unbound, and its answer, in standard mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes."
+  },
+  {
+    "case": "arguments-match/start-full-answer-full-states-matched",
+    "about": "A start in full mode that states matched, and its answer, in full mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide."
+  },
+  {
+    "case": "arguments-match/start-standard-answer-full-states-matched",
+    "about": "A start in standard mode that states matched, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, so the statement is not what the answer gives."
+  },
+  {
+    "case": "arguments-match/read-from-the-end",
+    "about": "The end of a start that states matched and ran other arguments than its answer allowed: 7k reads the arguments on the end, and the misstatement is the start's."
+  },
+  {
+    "case": "arguments-match/misstated-and-unended-in-step-order",
+    "about": "A start that states matched, with its answer of other arguments and no end: the findings in step order, 7b, then 7l."
+  },
+  {
+    "case": "arguments-match/misstated-after-a-gap-in-step-order",
+    "about": "A start that states matched, with its answer of other arguments at an earlier position and a gap before the start: the findings in step order, 7i, then 7l."
+  },
+  {
+    "case": "reviewer-named/names-a-reviewer",
+    "about": "A 1.2 answer whose content names a reviewer, not revealed, and states true."
+  },
+  {
+    "case": "reviewer-named/names-no-reviewer",
+    "about": "A 1.2 answer whose content names no reviewer and states false."
+  },
+  {
+    "case": "reviewer-named/states-a-reviewer-the-record-cannot-show",
+    "about": "A 1.2 answer that states true over a content that names no reviewer, not revealed: the record alone cannot show it, and only a verifier that holds the content can check."
+  },
+  {
+    "case": "reviewer-named/revealed-reviewer-states-true",
+    "about": "A 1.2 answer that reveals its reviewer and states true."
+  },
+  {
+    "case": "reviewer-named/revealed-reviewer-states-false",
+    "about": "A 1.2 answer that reveals its reviewer and states false."
+  },
+  {
+    "case": "reviewer-named/revealed-null-states-false",
+    "about": "A 1.2 answer that reveals a null reviewer and states false: a revealed null names no one."
+  },
+  {
+    "case": "reviewer-named/revealed-null-states-true",
+    "about": "A 1.2 answer that reveals a null reviewer and states true."
+  },
+  {
+    "case": "reviewer-named/revealed-empty-string-states-true",
+    "about": "A 1.2 answer that reveals the empty string as its reviewer and states true: any value but null names a reviewer."
+  },
+  {
+    "case": "reviewer-named/revealed-false-states-true",
+    "about": "A 1.2 answer that reveals false as its reviewer and states true: any value but null names a reviewer, false included."
+  },
+  {
+    "case": "reviewer-named/revealed-empty-object-states-true",
+    "about": "A 1.2 answer that reveals an empty object as its reviewer and states true: any value but null names a reviewer, an empty object included."
+  },
+  {
+    "case": "reviewer-named/refusal-revealed-reviewer-states-false",
+    "about": "A 1.2 answer that rejected, reveals its reviewer and states false: the statement is read whatever the verdict."
+  },
+  {
+    "case": "reviewer-named/policy-answer-misstated",
+    "about": "A 1.2 answer a policy decided, which reveals its reviewer and states false: the statement is read whatever the actor."
+  },
+  {
+    "case": "reviewer-named/model-answer-misstated",
+    "about": "A 1.2 answer a model decided, which reveals a null reviewer and states true."
+  },
+  {
+    "case": "reviewer-named/misstated-and-scrubbed-in-step-order",
+    "about": "A 1.2 answer with a scrubbed content that reveals its reviewer and states false: the findings in step 6's order."
+  },
+  {
+    "case": "reviewer-named/revealed-reviewer-under-1.1",
+    "about": "A 1.1 answer that reveals its reviewer: it states nothing, so nothing is compared."
+  },
+  {
+    "case": "reviewer-named/statement-missing",
+    "about": "A 1.2 answer that does not state whether it names a reviewer: every 1.2 answer states it."
+  },
+  {
+    "case": "reviewer-named/statement-a-string",
+    "about": "A 1.2 answer that states \"true\", a string."
+  },
+  {
+    "case": "reviewer-named/statement-null",
+    "about": "A 1.2 answer that states null."
+  },
+  {
+    "case": "reviewer-named/statement-under-1.1",
+    "about": "A 1.1 answer that states whether it names a reviewer: the field is not in the 1.1 schema."
+  },
+  {
+    "case": "reviewer-named/statement-on-a-request",
+    "about": "A 1.2 request that states whether it names a reviewer: the statement is the answer's."
+  },
+  {
+    "case": "reviewer-named/statement-hidden",
+    "about": "A 1.2 answer that lists its statement in context.hidden: a fixed format is never hidden."
+  },
+  {
+    "case": "reviewer-named/reviewer-not-hidable",
+    "about": "A 1.2 answer that lists the reviewer in context.hidden: the reviewer is hash-only, revealed or not, never hidden."
+  },
+  {
+    "case": "cross-version/answer-1.2-misstated-request-1.1",
+    "about": "A 1.2 answer that reveals its reviewer and states false, read with the 1.1 request it names: the two pair, and the step 6 finding stands."
+  },
+  {
+    "case": "cross-version/end-1.2-start-1.1",
+    "about": "A 1.2 tool call end that names a 1.1 start: the two versions pair."
+  },
+  {
+    "case": "cross-version/end-1.1-start-1.2",
+    "about": "A 1.1 tool call end that names a 1.2 start."
+  },
+  {
+    "case": "cross-version/answer-1.2-request-1.1",
+    "about": "A 1.2 answer that names a 1.1 request: the two versions pair."
+  },
+  {
+    "case": "cross-version/answer-1.1-request-1.2",
+    "about": "A 1.1 answer that names a 1.2 request."
+  },
+  {
+    "case": "cross-version/start-1.2-answer-1.1-matched",
+    "about": "A 1.2 start that states matched, and the 1.1 answer it names, whose arguments hash is the start's content hash: 7l reads an answer of either version."
+  },
+  {
+    "case": "cross-version/start-1.2-answer-1.1-misstated",
+    "about": "A 1.2 start that states unbound, and the 1.1 answer it names, which carries the arguments hash."
+  },
+  {
+    "case": "cross-version/start-1.2-answer-1.0-unbound",
+    "about": "A 1.2 start that states unbound, and the sanning.agent/1 answer it names: a 1.0 answer carries no arguments hash, so it gives unbound."
+  },
+  {
+    "case": "cross-version/start-1.2-answer-1.0-states-matched",
+    "about": "A 1.2 start that states matched, and the sanning.agent/1 answer it names, which gives unbound."
+  },
+  {
+    "case": "cross-version/start-1.1-answer-1.2",
+    "about": "A 1.1 start that names a 1.2 answer of other arguments: a 1.1 start states nothing, so 7l reads nothing on it."
+  },
+  {
+    "case": "cross-version/end-1.1-start-1.2-other-arguments",
+    "about": "A 1.1 end of a 1.2 start that ran other arguments than its 1.2 answer allowed, and says so: 7k reads the end whatever the versions."
   }
 ]

@@ -1,0 +1,8 @@
+{
+  "valid": true,
+  "verdict": "verified",
+  "findings": [
+    "seq_gap",
+    "arguments_match_misstated"
+  ]
+}

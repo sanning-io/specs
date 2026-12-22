@@ -13,10 +13,12 @@ import { fileURLToPath } from "node:url";
 import { clone, eid, jcs, jcsHash, scrub, sha256Hex, testKey } from "./lib.mjs";
 import {
   AGENT_TYPES,
+  ARGUMENTS_MATCH,
   CLOSERS,
   COMMON_DEFS,
   EVENT_SCHEMA,
   EVENT_SCHEMA_1_1,
+  EVENT_SCHEMA_1_2,
   KINDS,
   OCCURRED,
   OPENER_OF,
@@ -32,6 +34,7 @@ import {
   tierOf,
   typeSchema,
   VERSIONS,
+  since,
   versionDir,
 } from "./vocabulary.mjs";
 
@@ -88,7 +91,7 @@ function rawContentOf(type, metadata, version) {
   const side = type.split(".").pop();
   // 1.1: a tool call start commits to the arguments as executed, parsed where the hook hands a string
   // (agent-events.md section 5.4).
-  if (version === EVENT_SCHEMA_1_1 && type === "agent.tool_call.started") return sampleFor(type, "gen_ai.tool.call.arguments");
+  if (since(version, EVENT_SCHEMA_1_1) && type === "agent.tool_call.started") return sampleFor(type, "gen_ai.tool.call.arguments");
   switch (type) {
     case "agent.run_opened": {
       const a = metadata.authority ?? {};
@@ -228,6 +231,9 @@ function sampleFor(type, path) {
     "approval.reviewer": { id: "reviewer-7" },
     "approval.notes": "amount capped",
     "approval.edited_action": { tool: "transfer", amount: "100.00" },
+    // The every-field answer's arguments hash is the every-field start's content hash.
+    "approval.arguments_match": "matched",
+    "approval.reviewer_named": true,
     "handoff.parts": 2,
     "handoff.file_parts": 1,
     "handoff.unchecked_held_parts": [1],
@@ -293,8 +299,12 @@ export function recordOf(type, { all = false, mode = "private", version = EVENT_
   if (!all && type === "agent.file") metadata.outcome = { status: "completed" };
   if (!all && type === "agent.approval.resolved") metadata.approval.verdict = "approved";
   // 1.1: an answer that allows an action names the tool (agent-events.md section 5.6).
-  if (!all && type === "agent.approval.resolved" && version === EVENT_SCHEMA_1_1) {
+  if (!all && type === "agent.approval.resolved" && since(version, EVENT_SCHEMA_1_1)) {
     metadata.gen_ai = { tool: { name: sampleFor(type, "gen_ai.tool.name") } };
+  }
+  // 1.2: an answer names a reviewer exactly when its content's reviewer is not null.
+  if (type === "agent.approval.resolved" && since(version, EVENT_SCHEMA_1_2)) {
+    metadata.approval.reviewer_named = (metadata.approval.reviewer ?? null) !== null;
   }
 
   // Fresh for each record in an SDK; derived from the type here so the suite is reproducible.
@@ -565,7 +575,7 @@ for (const type of AGENT_TYPES) {
     return x;
   };
   add("event-schema", "unknown-major", "sanning.agent/2, a version this reader does not know: incomplete, never verified.", wrap(v("sanning.agent/2")), { valid: false, verdict: "incomplete", reason: "event_schema_unknown", at: "/extras/event_schema", findings: [] });
-  add("event-schema", "unknown-minor", "sanning.agent/1.2, a later minor this reader does not know: incomplete, never verified.", wrap(v("sanning.agent/1.2")), { valid: false, verdict: "incomplete", reason: "event_schema_unknown", at: "/extras/event_schema", findings: [] });
+  add("event-schema", "unknown-minor", "sanning.agent/1.3, a later minor this reader does not know: incomplete, never verified.", wrap(v("sanning.agent/1.3")), { valid: false, verdict: "incomplete", reason: "event_schema_unknown", at: "/extras/event_schema", findings: [] });
   add("event-schema", "missing", "An agent record with no extras.event_schema.", wrap(v(undefined)), failed("event_schema_missing", "/extras/event_schema"));
   const invalid = [
     ["major-zero", "sanning.agent/0", "Major 0 is not a version: majors start at 1."],
@@ -585,7 +595,7 @@ for (const type of AGENT_TYPES) {
     x.event_type = "agent.memory.read";
     return x;
   };
-  add("event-schema", "unknown-minor-new-type", "agent.memory.read under sanning.agent/1.2: a type a later minor adds reads incomplete, never failed, because the version is read before the type.", wrap(newType("sanning.agent/1.2")), unknownVersion);
+  add("event-schema", "unknown-minor-new-type", "agent.memory.read under sanning.agent/1.3: a type a later minor adds reads incomplete, never failed, because the version is read before the type.", wrap(newType("sanning.agent/1.3")), unknownVersion);
   add("event-schema", "unknown-major-new-type", "agent.memory.read under sanning.agent/2: an unknown major reads incomplete whatever its type.", wrap(newType("sanning.agent/2")), unknownVersion);
   add("event-schema", "unknown-type-known-version", "agent.memory.read under sanning.agent/1, a version this reader knows: the type is outside that version's set.", wrap(newType(EVENT_SCHEMA)), failed("event_type_not_in_set", "/event_type"));
   add("event-schema", "unknown-type-known-minor", "agent.memory.read under sanning.agent/1.1, a version this reader knows: 1.1 adds fields and no type, so the type is outside its set.", wrap(newType(EVENT_SCHEMA_1_1)), failed("event_type_not_in_set", "/event_type"));
@@ -1688,7 +1698,7 @@ function linkAnswer({ verdict = "approved", tool = LINK.TOOL, args = LINK.ARGS, 
   r.metadata.run.prev_event_id = eid("event/link/previous");
   r.metadata.approval.verdict = verdict;
   r.metadata.approval.subject_event_id = subject;
-  if (version === V11 && ALLOWING.has(verdict)) {
+  if (since(version, V11) && ALLOWING.has(verdict)) {
     if (hide) r.context.hidden = { "gen_ai.tool.name": jcsHash(tool) };
     else r.metadata.gen_ai = { tool: { name: tool } };
     if (hash) r.metadata.approval.arguments_hash = jcsHash(args);
@@ -1698,12 +1708,16 @@ function linkAnswer({ verdict = "approved", tool = LINK.TOOL, args = LINK.ARGS, 
   return wrap(r, { key, eventId });
 }
 
-/** A tool call start whose content is the arguments as executed. `link: null` names no answer. */
-function linkStart({ tool = LINK.TOOL, args = LINK.ARGS, link = LINK.ANSWER, hide = false, version = V11, key = KEY_A, eventId = LINK.START, change = () => {} } = {}) {
+/**
+ * A tool call start whose content is the arguments as executed. `link: null` names no answer. From
+ * 1.2, a linked start states `match`, the arguments match (section 5.4).
+ */
+function linkStart({ tool = LINK.TOOL, args = LINK.ARGS, link = LINK.ANSWER, match = "matched", hide = false, version = V11, key = KEY_A, eventId = LINK.START, change = () => {} } = {}) {
   const r = recordOf("agent.tool_call.started", { version });
   r.metadata.run.run_id = LINK.CALL_RUN;
   r.metadata.run.prev_event_id = LINK.ANSWER;
   if (link !== null) r.metadata.run.approval_event_id = link;
+  if (link !== null && since(version, EVENT_SCHEMA_1_2)) r.metadata.approval = { arguments_match: match };
   if (hide) r.context.hidden = { "gen_ai.tool.name": jcsHash(tool) };
   else setPath(r.metadata, "gen_ai.tool.name", tool);
   r.event.content_hash = jcsHash(args);
@@ -1860,7 +1874,13 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
     r.metadata.run.root_run_id = eid("run/link/another-invocation");
     r.metadata.run.parent_run_id = eid("run/link/another-invocation");
   } })]);
-  const secondEnd = linkEnd({ eventId: eid("event/link/second-end-of-one-start"), change: (r) => (r.metadata.run.seq = 8) });
+  const conversation = (id) => (r) => setPath(r.metadata, "gen_ai.conversation.id", id);
+  run("answer-in-another-conversation", "The answer under the start's link was written in an earlier invocation and names another conversation than the call, and the start ran other arguments than it approved: the link names the answer, so it is read whatever conversation it names.", linkEnd({ change: conversation("thread-0001") }), ["ran_other_than_approved"], [linkStart({ args: OTHER_ARGS, change: conversation("thread-0001") }), linkAnswer({ change: (r) => {
+    r.metadata.run.root_run_id = eid("run/link/paused-invocation");
+    r.metadata.run.parent_run_id = eid("run/link/paused-invocation");
+    conversation("thread-0002")(r);
+  } })]);
+  const secondEnd =linkEnd({ eventId: eid("event/link/second-end-of-one-start"), change: (r) => (r.metadata.run.seq = 8) });
   run("one-start-ended-twice", "One start that names the answer, and two ends of it that ran: two ends of one start are step 7b's ended_more_than_once, on the start, not a second run.", linkEnd(), [], [linkStart(), linkAnswer(), secondEnd]);
   run("ran-twice-after-rejected", "Two starts name one rejection, and both ran.", linkEnd(), ["ran_after_refusal", "ran_more_than_once"], [linkStart(), linkAnswer({ verdict: "rejected" }), ...secondRun()]);
   run("ran-twice-another-tool", "Two starts name one approval of refund_claim, and both ran pay_claim: the findings in their order.", linkEnd({ tool: "pay_claim" }), ["ran_other_than_approved", "ran_more_than_once"], [linkStart({ tool: "pay_claim" }), linkAnswer(), ...secondRun()]);
@@ -2090,6 +2110,206 @@ function secondRun({ link = LINK.ANSWER, status = "completed", key = KEY_A, labe
   setPath(sourceEnd.metadata, "gen_ai.data_source.id", "kb-fee-schedules");
   add(g, "retrieval-end-1.1-names-a-source-start-1.0", "A 1.1 retrieval end that names a data source, and the sanning.agent/1 start it names, which cannot: nothing is compared, and the two pair.", wrap(sourceEnd), verified(), [wrap(v10("agent.retrieval.started"))]);
   add(g, "end-1.1-refusal-1.0", "A 1.1 end that ran, beside a sanning.agent/1 rejection of its start: step 7h reads across versions.", wrap(end11), verified(["ran_after_refusal"]), [wrap(v10("agent.tool_call.started")), wrap(refusal10)]);
+}
+
+// --- sanning.agent/1.2 ----------------------------------------------------------------------------
+//
+// Two statements a control can read from what standard sends: whether a tool call that names its
+// answer ran with the arguments the answer allowed, and whether an answer names a reviewer
+// (agent-events.md sections 5.4, 5.6 and 7, and section 10, steps 5, 6 and 7l).
+
+const V12 = EVENT_SCHEMA_1_2;
+const r12 = (type, opts = {}) => recordOf(type, { ...opts, version: V12 });
+
+// Every type valid under 1.2, with only its required fields and with every field.
+for (const type of AGENT_TYPES) {
+  const min = r12(type);
+  add("valid", `${type}-1.2-required-only`, `An ${type} record under sanning.agent/1.2 with only its required fields.`, wrap(min), verified(), undefined, undefined, contentFile(min));
+  const max = r12(type, { all: true });
+  add("valid", `${type}-1.2-every-field`, `An ${type} record under sanning.agent/1.2 with every field it can carry, revealed fields listed.`, wrap(max), verified(stepSixFindings(max)), undefined, undefined, contentFile(max));
+}
+
+// What Sanning receives for the two fields 1.2 adds: both from standard.
+for (const mode of MODES) {
+  const start = r12("agent.tool_call.started", { all: true, mode });
+  add("data-mode", `${mode}-1.2-linked-start`, `A 1.2 tool call start that names its answer and states the arguments match, in ${mode} mode: the match is one of three words, so it reaches Sanning from standard, and the content hash only in full.`, wrap(start), verified(stepSixFindings(start)), undefined, sentOf(start));
+  const answer = r12("agent.approval.resolved", { all: true, mode });
+  add("data-mode", `${mode}-1.2-answer`, `A 1.2 answer that states it names a reviewer, in ${mode} mode: the statement reaches Sanning from standard, the reviewer only in full.`, wrap(answer), verified(stepSixFindings(answer)), undefined, sentOf(answer));
+}
+
+// approval.arguments_match on a 1.2 tool call start (sections 5.4 and 10, steps 5 and 7l).
+{
+  const g = "arguments-match";
+  const AT = "/metadata/approval/arguments_match";
+  const OTHER_ARGS = { amount: 50000, claim: "c-1" };
+  const start12 = (opts = {}) => linkStart({ version: V12, ...opts });
+  const answer12 = (opts = {}) => linkAnswer({ version: V12, ...opts });
+  const end12 = (opts = {}) => linkEnd({ version: V12, ...opts });
+
+  // The field on its own: steps 4 and 5.
+  for (const value of ARGUMENTS_MATCH) {
+    add(g, `start-states-${value}`, `A 1.2 tool call start that names its answer and states ${value}, read on its own: the statement is the agent's word until a verifier holds the answer.`, start12({ match: value }), verified());
+  }
+  add(g, "linked-start-states-nothing", "A 1.2 tool call start that names its answer and states no arguments match: a 1.2 start that names its answer states it.", start12({ change: (r) => delete r.metadata.approval }), failed("missing_field", AT));
+  add(g, "approval-object-empty", "A 1.2 linked start whose approval object is empty: the object holds the arguments match, and it is absent.", start12({ change: (r) => (r.metadata.approval = {}) }), failed("missing_field", AT));
+  add(g, "match-without-a-link", "A 1.2 tool call start that states the arguments match and names no answer: the statement is present only beside the link, and the link is what is missing.", start12({ link: null, change: (r) => (r.metadata.approval = { arguments_match: "matched" }) }), failed("missing_field", "/metadata/run/approval_event_id"));
+  add(g, "unlinked-start-states-nothing", "A 1.2 tool call start that names no answer and states no arguments match.", start12({ link: null }), verified());
+  add(g, "match-under-1.1", "A 1.1 tool call start that names its answer and states the arguments match: the field is not in the 1.1 schema.", linkStart({ change: (r) => (r.metadata.approval = { arguments_match: "matched" }) }), failed("unknown_field", "/metadata/approval"));
+  add(g, "match-not-a-value", "A 1.2 linked start that states match, which is not one of the three values.", start12({ match: "match" }), failed("bad_value", AT));
+  add(g, "match-upper-case", "A 1.2 linked start that states MATCHED: the values compare exactly.", start12({ match: "MATCHED" }), failed("bad_value", AT));
+  add(g, "match-null", "A 1.2 linked start that states null: a start that names its answer states one of the three values.", start12({ match: null }), failed("bad_value", AT));
+  add(g, "match-a-boolean", "A 1.2 linked start that states true: the match has three values, not two.", start12({ match: true }), failed("bad_value", AT));
+  add(g, "match-unknown-member", "A 1.2 linked start with an unknown member beside the arguments match.", start12({ change: (r) => (r.metadata.approval.zz_unknown = true) }), failed("unknown_field", "/metadata/approval/zz_unknown"));
+  add(g, "match-on-an-end", "A 1.2 tool call end that states the arguments match: the statement is on the start.", end12({ change: (r) => (r.metadata.approval = { arguments_match: "matched" }) }), failed("unknown_field", "/metadata/approval"));
+  add(g, "match-hidden", "A 1.2 linked start that lists the arguments match in context.hidden: a fixed format is never hidden.", start12({ change: (r) => (r.context.hidden = { "approval.arguments_match": jcsHash("matched") }) }), failed("unknown_field", "/context/hidden/approval.arguments_match"));
+  add("precedence", "tool-name-before-arguments-match", "A 1.2 start that names its answer, and neither names the tool nor states the arguments match: the tool-name rule is read first.", start12({ change: (r) => {
+    delete r.metadata.gen_ai.tool.name;
+    delete r.metadata.approval;
+  } }), failed("missing_field", "/metadata/gen_ai/tool/name"));
+  add("precedence", "capture-before-arguments-match", "A 1.2 start that names its answer, states no arguments match, and carries a cannot-capture list off the first record: capture_not_at_head is read first.", start12({ change: (r) => {
+    delete r.metadata.approval;
+    r.metadata.capture = { not_captured: ["agent.retrieval.started"] };
+  } }), failed("capture_not_at_head", "/metadata/capture"));
+
+  // Step 7l: every stated value against every value the held answer gives. The start ran ARGS.
+  const gives = {
+    matched: ["the answer's arguments hash is the start's content hash", {}],
+    mismatched: ["the answer's arguments hash is another value than the start's content hash", { args: OTHER_ARGS }],
+    unbound: ["the answer carries no arguments hash", { hash: false }],
+  };
+  for (const [actual, [what, opts]] of Object.entries(gives)) {
+    for (const stated of ARGUMENTS_MATCH) {
+      const name = stated === actual ? `states-${stated}-truly` : `states-${stated}-answer-gives-${actual}`;
+      const about = `A 1.2 start that states ${stated}, read with its answer and its end: ${what}, so the answer gives ${actual}${stated === actual ? "" : ", and the statement is not what the answer gives"}.`;
+      add(g, name, about, start12({ match: stated }), verified(stated === actual ? [] : ["arguments_match_misstated"]), [answer12(opts), end12()]);
+    }
+  }
+  const read = (name, about, subject, findings, held) => add(g, name, about, subject, verified(findings), held);
+  // Where 7l does not read.
+  read("answer-not-held", "A 1.2 start that states matched and ran other arguments, read without its answer: nothing to check the statement against, so no finding.", start12({ args: OTHER_ARGS }), [], [end12()]);
+  read("answer-under-another-key", "The only record under the answer's event_id was signed by another key: it is not this agent's answer.", start12({ args: OTHER_ARGS }), [], [answer12({ key: KEY_B }), end12()]);
+  read("answer-that-fails", "The only record under the answer's event_id does not itself verify: it answers nothing.", start12({ args: OTHER_ARGS }), [], [answer12({ change: (r) => (r.metadata.zz_unknown = true) }), end12()]);
+  read("answer-named-by-subject-not-by-link", "The start names an answer the verifier does not hold, beside another answer whose subject is this start and whose arguments differ: 7l reads the start's link, never an answer's subject.", start12(), [], [answer12({ args: OTHER_ARGS, eventId: eid("event/link/another-answer"), subject: LINK.START }), end12()]);
+  const request = r12("agent.approval.requested");
+  request.metadata.approval.arguments_hash = jcsHash(OTHER_ARGS);
+  read("link-names-a-request", "The start's link names a held request with other arguments, not an answer: a link names an answer, so nothing is read.", start12({ link: LINK.REQUEST }), [], [wrap(request, { eventId: LINK.REQUEST }), end12()]);
+  // What 7l reads.
+  const upper = KEY_A.toUpperCase();
+  read("answer-key-in-upper-case", "The answer's envelope key is in upper case, and its arguments differ from the start's: a key compares as a key.", start12(), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS, key: upper }), end12()]);
+  read("start-key-in-upper-case", "The start's envelope key is in upper case, and the answer's arguments differ from the start's.", start12({ key: upper }), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS }), end12()]);
+  read("answer-in-another-invocation", "The answer was written in an earlier invocation, before a resume, and its arguments differ: an answer counts from any invocation.", start12(), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS, change: (r) => {
+    r.metadata.run.root_run_id = eid("run/link/paused-invocation");
+    r.metadata.run.parent_run_id = eid("run/link/paused-invocation");
+  } }), end12()]);
+  read("edited-answer-matched", "The answer edited the call, and the start ran the edit's arguments and states matched: the edit is what the answer allowed.", start12({ args: OTHER_ARGS }), [], [answer12({ verdict: "edited", args: OTHER_ARGS }), end12()]);
+  read("refusal-with-the-arguments-hash-matched", "The answer rejected, carries the arguments hash of the call it refused, and the start ran those arguments and states matched: the match compares the hashes, whatever the verdict.", start12(), [], [answer12({ verdict: "rejected", change: (r) => (r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS)) }), end12()]);
+  read("refusal-without-a-hash-states-matched", "The answer rejected and carries no arguments hash, and the start states matched: the answer gives unbound.", start12(), ["arguments_match_misstated"], [answer12({ verdict: "rejected" }), end12()]);
+  read("two-answers-one-disagrees", "Two held answers under the link, one with the start's arguments and one with others, and the start states matched: one of them gives mismatched.", start12(), ["arguments_match_misstated"], [answer12(), answer12({ args: OTHER_ARGS }), end12()]);
+  read("two-answers-one-disagrees-other-order", "The same two answers held in the other order: every answer under the link is read, not the last one held.", start12(), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS }), answer12(), end12()]);
+  read("two-answers-both-disagree", "Two held answers under the link, one with other arguments and one with no arguments hash, and the start states matched: both disagree, and the finding is made once.", start12(), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS }), answer12({ hash: false }), end12()]);
+  read("answer-names-another-tool-states-matched", "The answer allowed another tool with the start's arguments, and the start states matched: the match compares the arguments only, never the tool.", start12(), [], [answer12({ tool: "close_claim" }), end12()]);
+  read("answer-names-another-tool-states-mismatched", "The answer allowed another tool with the start's arguments, and the start states mismatched: the answer gives matched, so the statement is not what it gives.", start12({ match: "mismatched" }), ["arguments_match_misstated"], [answer12({ tool: "close_claim" }), end12()]);
+  read("responded-with-the-arguments-hash-matched", "The answer responded, carries the arguments hash of the call it refused, and the start ran those arguments and states matched: a responded answer with a hash gives a value as any answer does.", start12(), [], [answer12({ verdict: "responded", change: (r) => (r.metadata.approval.arguments_hash = jcsHash(LINK.ARGS)) }), end12()]);
+  const conversation = (id) => (r) => setPath(r.metadata, "gen_ai.conversation.id", id);
+  read("answer-in-another-conversation", "The answer under the link names another conversation than the start, and its arguments differ: the link names the answer, so it is read whatever conversation it names.", start12({ change: conversation("thread-0001") }), ["arguments_match_misstated"], [answer12({ args: OTHER_ARGS, change: (r) => {
+    r.metadata.run.root_run_id = eid("run/link/paused-invocation");
+    r.metadata.run.parent_run_id = eid("run/link/paused-invocation");
+    conversation("thread-0002")(r);
+  } }), end12({ change: conversation("thread-0001") })]);
+  // Across data modes: the answer in an earlier invocation, as the one-mode rule is per invocation.
+  // The start ran the arguments the answer allowed, so only the modes decide between matched and unbound.
+  const inMode = (mode, elsewhere = false) => (r) => {
+    r.context.data_mode = mode;
+    if (elsewhere) {
+      r.metadata.run.root_run_id = eid("run/link/paused-invocation");
+      r.metadata.run.parent_run_id = eid("run/link/paused-invocation");
+    }
+  };
+  for (const s of MODES) {
+    for (const a of MODES) {
+      const held = [answer12({ change: inMode(a, true) }), end12({ change: inMode(s) })];
+      if (s === a) {
+        read(`start-${s}-answer-${a}-states-matched`, `A start in ${s} mode that states matched, and its answer, in ${s} mode in an earlier invocation, with the start's arguments: one mode, so the hashes decide.`, start12({ change: inMode(s) }), [], held);
+      } else {
+        read(`start-${s}-answer-${a}-states-unbound`, `A start in ${s} mode that states unbound, and its answer, in ${a} mode in an earlier invocation, with the start's arguments: two modes give unbound, whatever the hashes.`, start12({ match: "unbound", change: inMode(s) }), [], held);
+      }
+    }
+  }
+  read("start-standard-answer-full-states-matched", "A start in standard mode that states matched, and its answer, in full mode in an earlier invocation, with the start's arguments: two modes give unbound, so the statement is not what the answer gives.", start12({ change: inMode("standard") }), ["arguments_match_misstated"], [answer12({ change: inMode("full", true) }), end12({ change: inMode("standard") })]);
+  read("read-from-the-end", "The end of a start that states matched and ran other arguments than its answer allowed: 7k reads the arguments on the end, and the misstatement is the start's.", end12(), ["ran_other_than_approved"], [start12({ args: OTHER_ARGS }), answer12()]);
+  read("misstated-and-unended-in-step-order", "A start that states matched, with its answer of other arguments and no end: the findings in step order, 7b, then 7l.", start12(), ["unended", "arguments_match_misstated"], [answer12({ args: OTHER_ARGS })]);
+  const opened = r12("agent.run_opened");
+  read("misstated-after-a-gap-in-step-order", "A start that states matched, with its answer of other arguments at an earlier position and a gap before the start: the findings in step order, 7i, then 7l.", start12(), ["seq_gap", "arguments_match_misstated"], [answer12({ args: OTHER_ARGS, change: (r) => (r.metadata.run.seq = 3) }), end12(), wrap(opened)]);
+}
+
+// approval.reviewer_named on a 1.2 answer (sections 5.6 and 10, step 6).
+{
+  const g = "reviewer-named";
+  const AT = "/metadata/approval/reviewer_named";
+  /**
+   * A 1.2 answer. `revealed`: the reviewer in clear and listed; `held`: the reviewer in the content
+   * only. `named`: the statement, by default what the content gives.
+   */
+  const answer = ({ verdict = "approved", revealed, held = null, named, scrubbed = false, version = V12, change = () => {} } = {}) => {
+    const r = recordOf("agent.approval.resolved", { version });
+    r.metadata.approval.verdict = verdict;
+    if (revealed !== undefined) {
+      r.metadata.approval.reviewer = revealed;
+      r.context.revealed = ["approval.reviewer"];
+    }
+    const reviewer = revealed !== undefined ? revealed : held;
+    if (version === V12) r.metadata.approval.reviewer_named = named ?? reviewer !== null;
+    if (scrubbed) r.context.content_scrubbed = true;
+    change(r);
+    const content = { ...contentOf("agent.approval.resolved", r.metadata), reviewer };
+    r.event.content_hash = jcsHash(scrubbed ? scrub(content) : content);
+    return wrap(r);
+  };
+  const REVIEWER = { id: "reviewer-7" };
+
+  add(g, "names-a-reviewer", "A 1.2 answer whose content names a reviewer, not revealed, and states true.", answer({ held: REVIEWER }), verified());
+  add(g, "names-no-reviewer", "A 1.2 answer whose content names no reviewer and states false.", answer(), verified());
+  add(g, "states-a-reviewer-the-record-cannot-show", "A 1.2 answer that states true over a content that names no reviewer, not revealed: the record alone cannot show it, and only a verifier that holds the content can check.", answer({ named: true }), verified());
+  add(g, "revealed-reviewer-states-true", "A 1.2 answer that reveals its reviewer and states true.", answer({ revealed: REVIEWER }), verified());
+  add(g, "revealed-reviewer-states-false", "A 1.2 answer that reveals its reviewer and states false.", answer({ revealed: REVIEWER, named: false }), verified(["reviewer_named_misstated"]));
+  add(g, "revealed-null-states-false", "A 1.2 answer that reveals a null reviewer and states false: a revealed null names no one.", answer({ revealed: null }), verified());
+  add(g, "revealed-null-states-true", "A 1.2 answer that reveals a null reviewer and states true.", answer({ revealed: null, named: true }), verified(["reviewer_named_misstated"]));
+  add(g, "revealed-empty-string-states-true", "A 1.2 answer that reveals the empty string as its reviewer and states true: any value but null names a reviewer.", answer({ revealed: "" }), verified());
+  add(g, "revealed-false-states-true", "A 1.2 answer that reveals false as its reviewer and states true: any value but null names a reviewer, false included.", answer({ revealed: false }), verified());
+  add(g, "revealed-empty-object-states-true", "A 1.2 answer that reveals an empty object as its reviewer and states true: any value but null names a reviewer, an empty object included.", answer({ revealed: {} }), verified());
+  add(g, "refusal-revealed-reviewer-states-false", "A 1.2 answer that rejected, reveals its reviewer and states false: the statement is read whatever the verdict.", answer({ verdict: "rejected", revealed: REVIEWER, named: false }), verified(["reviewer_named_misstated"]));
+  add(g, "policy-answer-misstated", "A 1.2 answer a policy decided, which reveals its reviewer and states false: the statement is read whatever the actor.", answer({ revealed: REVIEWER, named: false, change: (r) => (r.metadata.approval.actor = "policy") }), verified(["reviewer_named_misstated"]));
+  add(g, "model-answer-misstated", "A 1.2 answer a model decided, which reveals a null reviewer and states true.", answer({ revealed: null, named: true, change: (r) => (r.metadata.approval.actor = "model") }), verified(["reviewer_named_misstated"]));
+  add(g, "misstated-and-scrubbed-in-step-order", "A 1.2 answer with a scrubbed content that reveals its reviewer and states false: the findings in step 6's order.", answer({ revealed: REVIEWER, named: false, scrubbed: true }), verified(["content_scrubbed", "reviewer_named_misstated"]));
+  add(g, "revealed-reviewer-under-1.1", "A 1.1 answer that reveals its reviewer: it states nothing, so nothing is compared.", answer({ version: V11, revealed: REVIEWER }), verified());
+  add(g, "statement-missing", "A 1.2 answer that does not state whether it names a reviewer: every 1.2 answer states it.", answer({ change: (r) => delete r.metadata.approval.reviewer_named }), failed("missing_field", AT));
+  add(g, "statement-a-string", "A 1.2 answer that states \"true\", a string.", answer({ named: "true" }), failed("bad_value", AT));
+  add(g, "statement-null", "A 1.2 answer that states null.", answer({ change: (r) => (r.metadata.approval.reviewer_named = null) }), failed("bad_value", AT));
+  add(g, "statement-under-1.1", "A 1.1 answer that states whether it names a reviewer: the field is not in the 1.1 schema.", answer({ version: V11, change: (r) => (r.metadata.approval.reviewer_named = false) }), failed("unknown_field", AT));
+  const onRequest = r12("agent.approval.requested");
+  onRequest.metadata.approval.reviewer_named = true;
+  add(g, "statement-on-a-request", "A 1.2 request that states whether it names a reviewer: the statement is the answer's.", wrap(onRequest), failed("unknown_field", AT));
+  add(g, "statement-hidden", "A 1.2 answer that lists its statement in context.hidden: a fixed format is never hidden.", answer({ change: (r) => (r.context.hidden = { "approval.reviewer_named": jcsHash(false) }) }), failed("unknown_field", "/context/hidden/approval.reviewer_named"));
+  add(g, "reviewer-not-hidable", "A 1.2 answer that lists the reviewer in context.hidden: the reviewer is hash-only, revealed or not, never hidden.", answer({ held: REVIEWER, change: (r) => (r.context.hidden = { "approval.reviewer": jcsHash(REVIEWER) }) }), failed("unknown_field", "/context/hidden/approval.reviewer"));
+  add("cross-version", "answer-1.2-misstated-request-1.1", "A 1.2 answer that reveals its reviewer and states false, read with the 1.1 request it names: the two pair, and the step 6 finding stands.", answer({ revealed: REVIEWER, named: false }), verified(["reviewer_named_misstated"]), [wrap(r11("agent.approval.requested"))]);
+}
+
+// Records of 1.2 read beside records of 1.1 and 1.0.
+{
+  const g = "cross-version";
+  const OTHER_ARGS = { amount: 50000, claim: "c-1" };
+  const start12 = (opts = {}) => linkStart({ version: V12, ...opts });
+  const end12 = (opts = {}) => linkEnd({ version: V12, ...opts });
+  add(g, "end-1.2-start-1.1", "A 1.2 tool call end that names a 1.1 start: the two versions pair.", wrap(r12("agent.tool_call.ended")), verified(), [wrap(r11("agent.tool_call.started"))]);
+  add(g, "end-1.1-start-1.2", "A 1.1 tool call end that names a 1.2 start.", wrap(r11("agent.tool_call.ended")), verified(), [wrap(r12("agent.tool_call.started"))]);
+  add(g, "answer-1.2-request-1.1", "A 1.2 answer that names a 1.1 request: the two versions pair.", wrap(r12("agent.approval.resolved")), verified(), [wrap(r11("agent.approval.requested"))]);
+  add(g, "answer-1.1-request-1.2", "A 1.1 answer that names a 1.2 request.", wrap(r11("agent.approval.resolved")), verified(), [wrap(r12("agent.approval.requested"))]);
+  add(g, "start-1.2-answer-1.1-matched", "A 1.2 start that states matched, and the 1.1 answer it names, whose arguments hash is the start's content hash: 7l reads an answer of either version.", start12(), verified(), [linkAnswer(), end12()]);
+  add(g, "start-1.2-answer-1.1-misstated", "A 1.2 start that states unbound, and the 1.1 answer it names, which carries the arguments hash.", start12({ match: "unbound" }), verified(["arguments_match_misstated"]), [linkAnswer(), end12()]);
+  add(g, "start-1.2-answer-1.0-unbound", "A 1.2 start that states unbound, and the sanning.agent/1 answer it names: a 1.0 answer carries no arguments hash, so it gives unbound.", start12({ match: "unbound" }), verified(), [linkAnswer({ version: EVENT_SCHEMA }), end12()]);
+  add(g, "start-1.2-answer-1.0-states-matched", "A 1.2 start that states matched, and the sanning.agent/1 answer it names, which gives unbound.", start12(), verified(["arguments_match_misstated"]), [linkAnswer({ version: EVENT_SCHEMA }), end12()]);
+  add(g, "start-1.1-answer-1.2", "A 1.1 start that names a 1.2 answer of other arguments: a 1.1 start states nothing, so 7l reads nothing on it.", linkStart(), verified(), [linkAnswer({ version: V12, args: OTHER_ARGS }), linkEnd()]);
+  add(g, "end-1.1-start-1.2-other-arguments", "A 1.1 end of a 1.2 start that ran other arguments than its 1.2 answer allowed, and says so: 7k reads the end whatever the versions.", linkEnd(), verified(["ran_other_than_approved"]), [start12({ args: OTHER_ARGS, match: "mismatched" }), linkAnswer({ version: V12 })]);
 }
 
 // --- output -----------------------------------------------------------------------------------

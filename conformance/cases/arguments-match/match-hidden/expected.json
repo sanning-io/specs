@@ -1,0 +1,13 @@
+{
+  "valid": false,
+  "verdict": "failed",
+  "reason": "unknown_field",
+  "at": "/context/hidden/approval.arguments_match",
+  "reasons": [
+    {
+      "reason": "unknown_field",
+      "at": "/context/hidden/approval.arguments_match"
+    }
+  ],
+  "findings": []
+}

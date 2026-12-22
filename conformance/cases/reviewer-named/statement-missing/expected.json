@@ -1,0 +1,13 @@
+{
+  "valid": false,
+  "verdict": "failed",
+  "reason": "missing_field",
+  "at": "/metadata/approval/reviewer_named",
+  "reasons": [
+    {
+      "reason": "missing_field",
+      "at": "/metadata/approval/reviewer_named"
+    }
+  ],
+  "findings": []
+}

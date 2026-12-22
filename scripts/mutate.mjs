@@ -49,6 +49,30 @@ const STEP6 = "    // Step 6: verified, with the findings a reader shows.\n";
 const UNLISTED = "    for (const path of [...revealableOf(version, type)].sort()) {\n";
 const PEERS = 'const peers = distinct(held).filter((h) => !sameRecord(h, subject) && readRecord(h.record).verdict === "verified");';
 const SEVEN_G = "    if (mine.some((h) => !sameRecord(h, subject) && h.record.metadata.run.seq === run.seq)) {";
+// 1.2: the step 5 rule for the arguments match, and step 7l, which some mutations move.
+const MATCH_RULE = `    // 1.2: a tool start that names its answer states the arguments match, and only such a start does:
+    // the two are present together, else missing_field at the one that is absent.
+    if (type === "agent.tool_call.started") {
+      const stated = meta.approval?.arguments_match !== undefined;
+      if (linked && !stated && STATES_THE_MATCH.has(version)) return failed("missing_field", "/metadata/approval/arguments_match");
+      if (!linked && stated) return failed("missing_field", "/metadata/run/approval_event_id");
+    }
+`;
+// Moved above the tool-name rule, the step 5 rule reads the link itself.
+const MATCH_RULE_EARLY = MATCH_RULE.replaceAll("linked", "(meta.run.approval_event_id !== undefined)");
+const TOOL_RULE = "    // 1.1: an answer that allows an action, and a tool start that names its answer, name the tool, in\n";
+const SEVEN_L = `    // Step 7l: a start's stated arguments match, against each answer its link names that this key
+    // signed and the verifier holds. A value no held answer gives is a finding, never a reason: the
+    // statement is the agent's word, and a verifier that does not hold the answer cannot check it.
+    const stated = type === "agent.tool_call.started" ? record.metadata.approval?.arguments_match : undefined;
+    if (stated !== undefined) {
+      if (answersTo(run.approval_event_id, key, peers).some((answer) => argumentsMatch(answer.record, record) !== stated)) {
+        findings.push("arguments_match_misstated");
+      }
+    }
+`;
+const LOAD = 'const s = JSON.parse(readFileSync(join(dir, f), "utf8"));';
+const ANSWERS_7L = "answersTo(run.approval_event_id, key, peers).some(";
 const M = {
   // --- the version, the type and the schema (steps 1 to 4) ---
   "1.0 is an alias of 1": [["(\\.[1-9][0-9]{0,8})?$/;", "(\\.[0-9]{1,9})?$/;"], ['  const schemas = versions["sanning.agent/1"].schemas;', '  const schemas = versions["sanning.agent/1"].schemas; known["sanning.agent/1.0"] = known["sanning.agent/1"]; versions["sanning.agent/1.0"] = versions["sanning.agent/1"];']],
@@ -256,7 +280,8 @@ const M = {
   "7k: a second end that does not verify counts": [["          const twice = peers.some(", "          const twice = distinct(held).filter((h) => !sameRecord(h, subject) && h.record?.metadata?.run !== undefined).some("]],
   "7k: the second end's start found without 7a's grading": [["startsOf(e, peers).some((s) => s.record.metadata.run.approval_event_id === answer.event_id)", "peers.some((s) => s.record.event_type === \"agent.tool_call.started\" && keyOf(s.public_key) === key && s.event_id === e.record.metadata.run.started_event_id && s.record.metadata.run.approval_event_id === answer.event_id)"]],
   "7k: a name with no JCS bytes equals any name": [["if (allowed !== undefined && ran !== undefined && allowed !== ran) other = true;", "if (allowed !== undefined && ran !== undefined && allowed !== ran && !String(allowed).startsWith(\"unencodable\") && !String(ran).startsWith(\"unencodable\")) other = true;"]],
-  "step 5: the tool-name rule removed": [["    if ((allows || linked) && !present(meta, \"gen_ai.tool.name\")", "    if (false && !present(meta, \"gen_ai.tool.name\")"]],
+  "7k: an answer from another conversation skipped": [["for (const answer of answersTo(link, key, peers)) {", "for (const answer of answersTo(link, key, peers).filter((h) => h.record.metadata.gen_ai?.conversation?.id === start.record.metadata.gen_ai?.conversation?.id)) {"]],
+  "step 5: the tool-name rule removed":[["    if ((allows || linked) && !present(meta, \"gen_ai.tool.name\")", "    if (false && !present(meta, \"gen_ai.tool.name\")"]],
   "step 5: a hidden tool name does not count": [[" && ctx.hidden?.[\"gen_ai.tool.name\"] === undefined) {", ") {"]],
   "step 5: every 1.1 answer names the tool": [["NAMES_THE_TOOL.has(version) && ALLOWS.has(meta.approval.verdict);", "NAMES_THE_TOOL.has(version);"]],
   "step 5: a 1.0 answer names the tool too": [["const allows = type === \"agent.approval.resolved\" && NAMES_THE_TOOL.has(version) &&", "const allows = type === \"agent.approval.resolved\" &&"]],
@@ -283,6 +308,60 @@ const M = {
   "7a: data source ids normalised to NFC before comparing": [["    const value = lookup(record.metadata, path);", "    const value = path === \"gen_ai.data_source.id\" ? lookup(record.metadata, path).normalize(\"NFC\") : lookup(record.metadata, path);"]],
   "1.0: a retrieval's context.hidden admits the data source id": [['const s = JSON.parse(readFileSync(join(dir, f), "utf8"));', 'const s = JSON.parse(readFileSync(join(dir, f), "utf8")); if (s.$id.includes(\"/sanning.agent/1/\") && s.title?.startsWith(\"agent.retrieval.\")) s.properties.context.properties.hidden.properties[\"gen_ai.data_source.id\"] = { $ref: \"common.json#/$defs/sha256\" };']],
   "1.1: the data source id allows control characters": [['const s = JSON.parse(readFileSync(join(dir, f), "utf8"));', 'const s = JSON.parse(readFileSync(join(dir, f), "utf8")); if (s.$id.includes(\"/1.1/\") && s.title?.startsWith(\"agent.retrieval.\")) s.properties.metadata.properties.gen_ai.properties.data_source.properties.id = { type: \"string\", minLength: 1, maxLength: 256 };']],
+  // --- 1.2: the arguments match (step 5 and step 7l) ---
+  "step 5: the arguments-match rule removed": [["      if (linked && !stated && STATES_THE_MATCH.has(version)) return failed(\"missing_field\", \"/metadata/approval/arguments_match\");\n", ""]],
+  "step 5: a 1.1 linked start states the match too": [["linked && !stated && STATES_THE_MATCH.has(version)", "linked && !stated && NAMES_THE_TOOL.has(version)"]],
+  "step 5: a match without a link allowed": [["      if (!linked && stated) return failed(\"missing_field\", \"/metadata/run/approval_event_id\");\n", ""]],
+  "step 5: a match without a link read at the match": [["if (!linked && stated) return failed(\"missing_field\", \"/metadata/run/approval_event_id\");", "if (!linked && stated) return failed(\"missing_field\", \"/metadata/approval/arguments_match\");"]],
+  "step 5: a match without a link reads unknown_field": [["if (!linked && stated) return failed(\"missing_field\",", "if (!linked && stated) return failed(\"unknown_field\","]],
+  "step 5: the arguments-match rule before the tool-name rule": [[MATCH_RULE, ""], [TOOL_RULE, MATCH_RULE_EARLY + TOOL_RULE]],
+  "step 5: the arguments-match rule before capture": [[MATCH_RULE, ""], [CAPTURE, MATCH_RULE_EARLY + CAPTURE]],
+  "7l removed": [["    if (stated !== undefined) {\n      if (answersTo(", "    if (false) {\n      if (answersTo("]],
+  "7l: an answer under any key": [[ANSWERS_7L, "peers.filter((h) => h.record.event_type === \"agent.approval.resolved\" && h.event_id === run.approval_event_id).some("]],
+  "7l: keys compared exactly": [[ANSWERS_7L, "peers.filter((h) => h.record.event_type === \"agent.approval.resolved\" && h.public_key === subject.public_key && h.event_id === run.approval_event_id).some("]],
+  "7l: an answer that does not verify counts": [[ANSWERS_7L, "answersTo(run.approval_event_id, key, distinct(held).filter((h) => !sameRecord(h, subject) && h.record?.metadata?.approval !== undefined)).some("]],
+  "7l: any record under the link": [[ANSWERS_7L, "peers.filter((h) => keyOf(h.public_key) === key && h.event_id === run.approval_event_id && h.record.metadata.approval !== undefined).some("]],
+  "7l: answers found by their subject, not by the link": [[ANSWERS_7L, "peers.filter((h) => h.record.event_type === \"agent.approval.resolved\" && keyOf(h.public_key) === key && h.record.metadata.approval.subject_event_id === subject.event_id).some("]],
+  "7l: only answers of this invocation": [[ANSWERS_7L, "answersTo(run.approval_event_id, key, mine).some("]],
+  "7l: every held answer must disagree": [[ANSWERS_7L, "answersTo(run.approval_event_id, key, peers).every("]],
+  "7l: an answer with no arguments hash gives matched": [["  if (hash === undefined) return \"unbound\";", "  if (hash === undefined) return \"matched\";"]],
+  "7l: an answer with no arguments hash gives mismatched": [["  if (hash === undefined) return \"unbound\";", "  if (hash === undefined) return \"mismatched\";"]],
+  "7l: a refusal gives unbound": [["  if (hash === undefined) return \"unbound\";", "  if (hash === undefined || REFUSALS.has(answer.metadata.approval.verdict)) return \"unbound\";"]],
+  "7l: only an approved answer is compared": [["  if (hash === undefined) return \"unbound\";", "  if (hash === undefined || answer.metadata.approval.verdict !== \"approved\") return \"unbound\";"]],
+  "7l: the data modes ignored": [["  if (answer.context.data_mode !== start.context.data_mode) return \"unbound\";\n", ""]],
+  "7l: across modes the answer gives mismatched": [["if (answer.context.data_mode !== start.context.data_mode) return \"unbound\";", "if (answer.context.data_mode !== start.context.data_mode) return \"mismatched\";"]],
+  "7l: held answers indexed by event_id, the last one kept": [[ANSWERS_7L, "[...new Map(answersTo(run.approval_event_id, key, peers).map((h) => [h.event_id, h])).values()].some("]],
+  "7l: the finding once per disagreeing answer": [[`      if (${ANSWERS_7L}(answer) => argumentsMatch(answer.record, record) !== stated)) {\n        findings.push("arguments_match_misstated");\n      }\n`, `      for (const answer of answersTo(run.approval_event_id, key, peers)) {\n        if (argumentsMatch(answer.record, record) !== stated) findings.push("arguments_match_misstated");\n      }\n`]],
+  "7l: another tool name gives mismatched": [["  if (hash === undefined) return \"unbound\";", "  if (hash === undefined) return \"unbound\";\n  if (answer.metadata.gen_ai?.tool?.name !== start.metadata.gen_ai?.tool?.name) return \"mismatched\";"]],
+  "7l: a responded answer gives unbound": [["  if (hash === undefined) return \"unbound\";", "  if (hash === undefined || answer.metadata.approval.verdict === \"responded\") return \"unbound\";"]],
+  "7l: an answer from another conversation skipped": [[ANSWERS_7L, "answersTo(run.approval_event_id, key, peers).filter((h) => h.record.metadata.gen_ai?.conversation?.id === record.metadata.gen_ai?.conversation?.id).some("]],
+  "7l: compared with the answer's content hash": [["return hash === start.event.content_hash ?", "return hash === answer.event.content_hash ?"]],
+  "7l: a misstatement is a reason": [["        findings.push(\"arguments_match_misstated\");", "        reasons.push({ reason: \"arguments_match_misstated\", at: \"/metadata/approval/arguments_match\" });"]],
+  "7l before 7b": [[SEVEN_L, ""], ["    // Step 7b: a start and the records that end it.\n", SEVEN_L + "    // Step 7b: a start and the records that end it.\n"]],
+  "7l before 7i": [[SEVEN_L, ""], ["    // Step 7i: the position directly before", SEVEN_L + "    // Step 7i: the position directly before"]],
+  "1.2: the arguments match any string": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.tool_call.started") s.properties.metadata.properties.approval.properties.arguments_match = { type: "string" };']],
+  "1.2: the arguments match hidable": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.tool_call.started") s.properties.context.properties.hidden.properties["approval.arguments_match"] = { $ref: "common.json#/$defs/sha256" };']],
+  "1.2: the arguments match on a tool call end": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.tool_call.ended") s.properties.metadata.properties.approval = { type: "object", additionalProperties: false, properties: { arguments_match: { enum: ["matched", "mismatched", "unbound"] } } };']],
+  "1.1: a tool call start admits the arguments match": [[LOAD, LOAD + ' if (s.$id.includes("/1.1/") && s.title === "agent.tool_call.started") s.properties.metadata.properties.approval = { type: "object", additionalProperties: false, properties: { arguments_match: { enum: ["matched", "mismatched", "unbound"] } } };']],
+  // --- 1.2: the reviewer statement (step 6) ---
+  "step 6: the reviewer statement not read": [["      if (named !== (meta.approval.reviewer !== null)) findings.push(\"reviewer_named_misstated\");\n", ""]],
+  "step 6: a revealed null names a reviewer": [["named !== (meta.approval.reviewer !== null)", "named !== true"]],
+  "step 6: a falsy reviewer names no one": [["named !== (meta.approval.reviewer !== null)", "named !== Boolean(meta.approval.reviewer)"]],
+  "step 6: a revealed false names no one": [["named !== (meta.approval.reviewer !== null)", "named !== (meta.approval.reviewer !== null && meta.approval.reviewer !== false)"]],
+  "step 6: an empty object names no one": [["named !== (meta.approval.reviewer !== null)", "named !== (meta.approval.reviewer !== null && !(isObject(meta.approval.reviewer) && Object.keys(meta.approval.reviewer).length === 0))"]],
+  "step 6: an answer that states nothing states false": [["named !== undefined && present(meta, \"approval.reviewer\")", "present(meta, \"approval.reviewer\")"]],
+  "step 6: a reviewer not revealed counts as named": [["named !== undefined && present(meta, \"approval.reviewer\")", "named !== undefined"]],
+  "step 6: only an answer that allows an action is read": [["if (type === \"agent.approval.resolved\" && named !== undefined", "if (type === \"agent.approval.resolved\" && ALLOWS.has(meta.approval.verdict) && named !== undefined"]],
+  "step 6: only a human answer is read": [["if (type === \"agent.approval.resolved\" && named !== undefined", "if (type === \"agent.approval.resolved\" && meta.approval.actor === \"human\" && named !== undefined"]],
+  "step 6: the reviewer finding before content_scrubbed": [["    if (ctx.content_scrubbed === true) findings.push(\"content_scrubbed\");\n", ""], ["    return { verdict: \"verified\", findings };", "    if (ctx.content_scrubbed === true) findings.push(\"content_scrubbed\");\n    return { verdict: \"verified\", findings };"]],
+  "step 6: a misstated reviewer fails": [["findings.push(\"reviewer_named_misstated\");", "return failed(\"reviewer_named_misstated\", \"/metadata/approval/reviewer_named\");"]],
+  "1.2: the reviewer statement optional": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.approval.resolved") s.properties.metadata.properties.approval.required = s.properties.metadata.properties.approval.required.filter((k) => k !== "reviewer_named");']],
+  "1.2: the reviewer statement admits null": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.approval.resolved") s.properties.metadata.properties.approval.properties.reviewer_named = { enum: [true, false, null] };']],
+  "1.2: the reviewer statement admits a string": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.approval.resolved") s.properties.metadata.properties.approval.properties.reviewer_named = { anyOf: [{ type: "boolean" }, { type: "string" }] };']],
+  "1.2: the reviewer statement hidable": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.approval.resolved") s.properties.context.properties.hidden.properties["approval.reviewer_named"] = { $ref: "common.json#/$defs/sha256" };']],
+  "1.2: the reviewer hidable": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.approval.resolved") s.properties.context.properties.hidden.properties["approval.reviewer"] = { $ref: "common.json#/$defs/sha256" };']],
+  "1.2: a request states the reviewer too": [[LOAD, LOAD + ' if (s.$id.includes("/1.2/") && s.title === "agent.approval.requested") s.properties.metadata.properties.approval.properties.reviewer_named = { type: "boolean" };']],
+  "1.1: an answer admits the reviewer statement": [[LOAD, LOAD + ' if (s.$id.includes("/1.1/") && s.title === "agent.approval.resolved") s.properties.metadata.properties.approval.properties.reviewer_named = { type: "boolean" };']],
   // --- the salt ---
   "7a: the halves compare their salts": [["  for (const [i, path] of PAIR_FIELDS.entries()) {", "  if (end.context.salt !== start.context.salt) return grade(\"pair_field_mismatch\", \"/context/salt\", 99);\n  for (const [i, path] of PAIR_FIELDS.entries()) {"]],
   "7d: the two hand-off records compare their salts": [["          h.record.event.message_hash.toLowerCase() === hash,", "          h.record.event.message_hash.toLowerCase() === hash &&\n          h.record.context.salt === record.context.salt,"]],

@@ -1,0 +1,13 @@
+{
+  "valid": false,
+  "verdict": "failed",
+  "reason": "bad_value",
+  "at": "/metadata/approval/arguments_match",
+  "reasons": [
+    {
+      "reason": "bad_value",
+      "at": "/metadata/approval/arguments_match"
+    }
+  ],
+  "findings": []
+}
